@@ -1,0 +1,26 @@
+# secrets
+.env
+.env.*
+!.env.example
+frontend/.env.local
+# python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+# node
+node_modules/
+frontend/dist/
+# generated at runtime
+audio/mix/
+media/
+uploads/
+.vscode/
+*.log
+.DS_Store
+Thumbs.db
+*.tsbuildinfo
+# end-to-end build
+frontend/dist-e2e/
+# local backups (personal data)
+backups/
