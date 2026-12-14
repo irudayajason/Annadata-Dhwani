@@ -7,16 +7,16 @@ or rejected by each farmer on a phone call. The platform never holds money.
 ## Repo status and who owns what (14 Dec 2026)
 
 `origin` is github.com/irudayajason/Annadata-Dwani (spelled "Dwani"). The code was split from the previous repo
-(DarshanKumarM8/Annadata-Dhwani, `main` @ `ecddbf9`), without history, into four disjoint sets. This repo starts
+(DarshanKumarM8/Annadata-Dhwani, `main` @ `ecddbf9`, plus the later `47e9e07`), without history, into four disjoint sets. This repo starts
 with Darshan's set only, so **the app does not run until the other three are merged in at the same paths**.
 The others are in `../_team_bundles/`; `MANIFEST.csv` there lists the owner of every file.
 
 | Member | Owns |
 |---|---|
 | Darshan (this repo) | root configs, `db/`, `deploy/`, `contracts/`, `.github/`, `backend/` core: `main, config, db, cache, migrate`, `engine/`, `telephony/`, `lua/`, `static/`, requirements, Dockerfile |
-| Anirudh (`2_anirudh`) | `services/` except `audio.py`; `api/` agent, agent_ui, fpo, partner; Agent, AgentApp, Fpo, Partner screens and `components/agent` |
+| Anirudh (`mithun`) | `services/` except `audio.py`; `api/` agent, agent_ui, fpo, partner; Agent, AgentApp, Fpo, Partner screens and `components/agent` |
 | Nahyan (`3_nahyan`) | other `api/` routes (including advice); frontend root, `lib/`, `public/`; Admin, Buyer, Legal, Login, Ops, Register screens; `docs/`, `mock/`, planning docs |
-| Hitesh (`4_hitesh`) | `audio/`, `services/audio.py`, `prompts.yaml`, `backend/scripts/`, `backend/tests/`, test config, `fetch_samples.py`, simulator screen |
+| Hitesh (`jason`) | `audio/`, `services/audio.py`, `prompts.yaml`, `backend/scripts/`, `backend/tests/`, test config, `fetch_samples.py`, simulator screen |
 
 ## What the product does
 
@@ -48,7 +48,7 @@ backend/app/
 backend/scripts/   migrate, seed_demo, ingest_prices, prewarm_audio, e2e, load_test, ...
 backend/tests/     pytest suite (there is no top-level tests/)
 backend/prompts.yaml   text of every voice prompt
-db/migrations/     001..016 SQL, applied in order at start-up; db/002_reference.sql seeds reference data
+db/migrations/     001..017 SQL, applied in order at start-up; db/002_reference.sql seeds reference data
 frontend/src/      routes/ (one per screen), components/, lib/
 audio/{kn,hi,en}/  <clip>.wav + .sha; audio/mix/ is generated
 contracts/         clip ids, JSON fixtures (offline mandi price samples), states.md
