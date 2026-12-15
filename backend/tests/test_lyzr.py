@@ -111,3 +111,23 @@ async def test_missing_key_and_get(client, studio, monkeypatch):
     monkeypatch.delenv("LYZR_API_KEY")
     assert (await client.post(PATH, json={"cluster_id": "test"})).json()["source"] == "TEMPLATE"
     studio.assert_not_awaited()
+
+
+async def test_slow_response_fills_cache_after_template(client, studio, monkeypatch):
+    release = asyncio.Event()
+
+    async def slow(request):
+        await release.wait()
+        return httpx.Response(200, json={"response": RESULT})
+
+    studio.side_effect = slow
+    monkeypatch.setattr(lyzr, "SCREEN_TIMEOUT", 0.01)
+    body = {"cluster_id": "test"}
+    first = await client.post(PATH, json=body)
+    assert first.json()["source"] == "TEMPLATE"
+    release.set()
+    await asyncio.gather(*lyzr._pending)
+    monkeypatch.setattr(lyzr, "SCREEN_TIMEOUT", 8)
+    second = await client.post(PATH, json=body)
+    assert second.json()["source"] == "MODEL"
+    studio.assert_awaited_once()

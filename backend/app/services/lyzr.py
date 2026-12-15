@@ -10,6 +10,9 @@ import httpx
 from async_lru import alru_cache
 
 CHAT_URL = "https://agent-prod.studio.lyzr.ai/v3/inference/chat/"
+SCREEN_TIMEOUT = 8
+INFERENCE_TIMEOUT = 90
+_pending: set[asyncio.Task] = set()
 FIELDS = ("why", "uncertainty", "check")
 UNSAFE = re.compile(r"[\d₹$€£<>@{}#\x00-\x1f]|https?://|\b(guarantee\w*|press|dial|rupees?|percent|"
                     r"definitely|payment|paid|accepted|confirmed|will (rise|increase|fall))\b", re.I)
@@ -54,7 +57,18 @@ async def explain(advice: dict) -> str:
         costs.extend(["storage", "interest", "shrinkage"])
     facts["costs_considered"] = costs
     snapshot = hashlib.sha256(json.dumps(advice, sort_keys=True, default=str).encode()).hexdigest()
-    return await _request(os.environ["LYZR_AGENT_ID"].strip(), json.dumps(facts), snapshot)
+    # Let a slow Studio response populate the cache after the screen falls back.
+    task = asyncio.create_task(_request(os.environ["LYZR_AGENT_ID"].strip(), json.dumps(facts), snapshot))
+    _pending.add(task)
+    task.add_done_callback(_finished)
+    async with asyncio.timeout(SCREEN_TIMEOUT):
+        return await asyncio.shield(task)
+
+
+def _finished(task: asyncio.Task) -> None:
+    _pending.discard(task)
+    if not task.cancelled():
+        task.exception()  # Retrieve late errors even if the original request has returned.
 
 
 # Single worker. Coalesce identical in-flight requests and cache only validated successes.
@@ -66,7 +80,7 @@ async def _request(agent_id: str, message: str, snapshot: str) -> str:
         "session_id": f"{agent_id}-{uuid.uuid4().hex}",
         "message": message,
     }
-    async with asyncio.timeout(8), httpx.AsyncClient(timeout=8) as client:
+    async with asyncio.timeout(INFERENCE_TIMEOUT), httpx.AsyncClient(timeout=INFERENCE_TIMEOUT) as client:
         response = await client.post(CHAT_URL, json=payload, headers={"x-api-key": os.environ["LYZR_API_KEY"].strip()})
         response.raise_for_status()
     try:
