@@ -4,12 +4,11 @@ A marketplace for farmers who have only a 2G button phone. Missed call, automate
 small lots pooled at an FPO collection point, verified by an FPO agent, auctioned to wholesale buyers, and accepted
 or rejected by each farmer on a phone call. The platform never holds money.
 
-## Repo status and who owns what (14 Dec 2026)
+## Repo status and who owns what (15 Dec 2026)
 
-`origin` is github.com/irudayajason/Annadata-Dwani (spelled "Dwani"). The code was split from the previous repo
-(DarshanKumarM8/Annadata-Dhwani, `main` @ `ecddbf9`, plus the later `47e9e07`), without history, into four disjoint sets. This repo starts
-with Darshan's set only, so **the app does not run until the other three are merged in at the same paths**.
-The others are in `../_team_bundles/`; `MANIFEST.csv` there lists the owner of every file.
+`origin` is github.com/irudayajason/Annadata-Dwani (spelled "Dwani"). The code came from the previous repo
+(DarshanKumarM8/Annadata-Dhwani, `main` @ `47e9e07`), split into four disjoint sets, and all four are now on `main`
+at the paths below. The tree matches the old repo file for file, apart from `README.md` and this file.
 
 | Member | Owns |
 |---|---|
