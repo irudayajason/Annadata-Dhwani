@@ -36,6 +36,23 @@ def test_demo_mode_never_blocks_start(monkeypatch):
     assert production_problems(dataclasses.replace(settings, demo_mode=True, jwt_secret=EXAMPLE_SECRET)) == []
 
 
+def test_real_line_needs_a_whitelist_even_in_demo_mode():
+    live = dataclasses.replace(settings, demo_mode=True, provider="exotel", team_phones=frozenset(), allow_any_destination=False)
+    assert any("TEAM_PHONES is empty" in p for p in production_problems(live))
+    assert production_problems(dataclasses.replace(live, team_phones=frozenset({"9876543210"}))) == []
+    assert production_problems(dataclasses.replace(live, allow_any_destination=True)) == []
+
+
+def test_access_log_hides_webhook_secret_and_query():
+    import logging
+    from app.services.obs import _RedactAccessLog
+    rec = logging.LogRecord("uvicorn.access", logging.INFO, "", 0, '%s - "%s %s HTTP/%s" %d',
+                            ("127.0.0.1:1", "GET", "/tel/exotel/TOPSECRET/missed?CallFrom=%2B919876543210", "1.1", 200), None)
+    _RedactAccessLog().filter(rec)
+    out = rec.getMessage()
+    assert "TOPSECRET" not in out and "9876543210" not in out and "/tel/exotel/***/missed" in out
+
+
 def test_real_secrets_pass(seed_pw):
     assert production_problems(prod()) == []
 

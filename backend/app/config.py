@@ -56,6 +56,7 @@ class Settings:
     exotel_app_id: str = os.getenv("EXOTEL_APP_ID", "")
     exotel_api_host: str = os.getenv("EXOTEL_API_HOST", "api.exotel.com")
     unknown_cb_ttl_s: int = int(os.getenv("UNKNOWN_CB_TTL_S", "60" if os.getenv("DEMO_MODE", "1") == "1" else "86400"))
+    allow_any_destination: bool = os.getenv("ALLOW_ANY_DESTINATION", "0") == "1"   # only for a live launch to real farmers
     # real numbers the server may dial (last 10 digits of each TEAM_PHONES entry). Empty = no restriction.
     team_phones: frozenset = frozenset(re.sub(r"\D", "", p)[-10:] for p in re.split(r"[,;\s]+", os.getenv("TEAM_PHONES", "")) if p)
     # 0 = send exactly the Gather reply that worked on the first full call. 2 = ask Exotel to repeat the menu twice when nobody
@@ -86,9 +87,13 @@ EXAMPLE_SECRET = "change-me-32-random-chars"   # the value in .env.example
 def production_problems(s: Settings | None = None) -> list[str]:
     """Why this server must not start in production (DEMO_MODE=0). Empty in demo mode or when the secrets are real."""
     s = s or settings
-    if s.demo_mode:
-        return []
     out = []
+    if s.provider == "exotel" and not s.team_phones and not s.allow_any_destination:
+        # applies in demo mode too: an empty list means "dial anyone", which must be a deliberate choice
+        out.append("TELEPHONY_PROVIDER=exotel but TEAM_PHONES is empty, so any number could be dialled "
+                   "(list the approved numbers, or set ALLOW_ANY_DESTINATION=1 for a live launch)")
+    if s.demo_mode:
+        return out
     for name, value in (("JWT_SECRET", s.jwt_secret), ("WEBHOOK_SECRET", s.webhook_secret)):
         if value == EXAMPLE_SECRET or "change-me" in value:
             out.append(f"{name} is still the example value from .env.example")

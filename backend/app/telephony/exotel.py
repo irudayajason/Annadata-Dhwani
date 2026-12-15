@@ -198,6 +198,9 @@ async def bridge(agent_phone: str, farmer_phone: str, ticket_id: str) -> bool:
     if not (s.exotel_sid and s.exotel_api_key and s.exotel_api_token and s.exophone):
         log.error("Exotel is not fully configured (sid, key, token and ExoPhone are needed)")
         return False
+    if s.team_phones and not {agent_phone[-10:], farmer_phone[-10:]} <= s.team_phones:
+        log.warning("bridge call not placed: a number is not in TEAM_PHONES")      # also checked by the caller; kept here as a second lock
+        return False
     if why := await realcalls.take():
         log.warning("bridge call not placed: %s", why)
         return False

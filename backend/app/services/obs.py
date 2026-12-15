@@ -29,7 +29,18 @@ class JsonFormatter(logging.Formatter):
         return json.dumps(out, ensure_ascii=False)
 
 
+class _RedactAccessLog(logging.Filter):
+    """uvicorn's access line is "client - "GET /path?query HTTP/1.1" 200": hide the webhook secret and drop every query string
+    (phone numbers and tokens travel there) before any handler sees it."""
+    def filter(self, record):
+        a = record.args
+        if isinstance(a, tuple) and len(a) >= 3 and isinstance(a[2], str):
+            record.args = a[:2] + (clean_path(a[2].split("?", 1)[0]),) + a[3:]
+        return True
+
+
 def setup_logging(as_json: bool) -> None:
+    logging.getLogger("uvicorn.access").addFilter(_RedactAccessLog())
     h = logging.StreamHandler()
     h.addFilter(_AddRequestId())
     h.setFormatter(JsonFormatter() if as_json else logging.Formatter("%(asctime)s %(name)s %(levelname)s [%(request_id)s] %(message)s"))

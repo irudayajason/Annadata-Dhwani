@@ -92,6 +92,21 @@ Symptoms: missed calls are not answered, `last_exotel_error` in `/health`, or `F
 
 Do not set `TELEPHONY_PROVIDER=sim` on a server with real farmers: the simulator lets anyone act as any phone number.
 
+## 6b. Safe settings for a staging or trial run on the real line
+
+| Setting | Value | Why |
+|---|---|---|
+| `TEAM_PHONES` | only the approved numbers | Anything else is marked `NOT_WHITELISTED` and never dialled. Empty list: the server refuses to start with `TELEPHONY_PROVIDER=exotel` |
+| `DEMO_MODE` | `0` | In demo mode `CALL_WINDOW` is ignored and CORS allows any origin |
+| `CALL_WINDOW` | e.g. `08:00-20:00` | Outbound calls only in these India-time hours |
+| `DAILY_CALL_BUDGET` | `10` | Counts offer callbacks, not Exotel credits |
+| `REAL_CALLS` / `REAL_CALLS_PER_DAY` | `off` / `10` | An admin switches real calls on; the cap is a separate hard limit |
+| `ALLOW_ANY_DESTINATION` | `0` | Leave off until a live launch |
+
+Logs: the webhook secret is part of the URL (`/tel/exotel/<secret>/...`). The app and uvicorn's access log hide it and drop
+query strings. ngrok's inspector (localhost:4040) and its web dashboard show full URLs: never record a screen with them open.
+If the secret ever appears in a log or recording, change `WEBHOOK_SECRET` and the URLs in the Exotel dashboard.
+
 ## 7. Other problems
 
 | Problem | Do |

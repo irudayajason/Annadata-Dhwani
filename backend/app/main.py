@@ -53,8 +53,8 @@ async def lifespan(app: FastAPI):
     problems = production_problems()
     if problems:
         # refuse to run a production server on example secrets; uvicorn reports this and exits
-        raise RuntimeError("Production start refused (DEMO_MODE=0): " + "; ".join(problems)
-                           + ". Set real values in .env, or DEMO_MODE=1 for a demo.")
+        raise RuntimeError("Start refused: " + "; ".join(problems)
+                           + ". Fix .env (see docs/RUNBOOK.md).")
     pool = await db.connect()
     async with pool.acquire() as conn:
         await migrate.apply(conn)                  # schema changes land before anything reads the tables
