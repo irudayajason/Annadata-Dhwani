@@ -227,7 +227,8 @@ def test_advise_from_real_prices_with_a_nearby_mandi():
 
 
 @pytest.mark.skipif(not STACK_UP, reason="docker compose stack is not running")
-def test_advice_endpoints_need_a_login_and_log_the_template_explanation():
+def test_advice_endpoints_need_a_login_and_log_the_template_explanation(monkeypatch):
+    monkeypatch.setenv("ADVICE_PROVIDER", "template")
     from fastapi.testclient import TestClient
     from app.main import app
     from test_d5 import hdr

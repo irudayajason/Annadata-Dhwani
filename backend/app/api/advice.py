@@ -1,10 +1,5 @@
-"""Sell-or-hold advice endpoints (D5.2). Owner: Darshan.
-
-GET  /api/advice          the numbers (services/advisor.py), for agent, buyer and admin screens
-POST /api/advice/explain  the same, with a short written explanation: by a language model when ANTHROPIC_API_KEY is set, else a fixed
-                          template. The model is only given the result and its text is thrown away if it contains a number that is
-                          not in the result. Every explanation is logged with its source, model and cost.
-"""
+"""Market advice and optional model explanations for authenticated screens."""
+import asyncio
 import json
 import logging
 import os
@@ -13,7 +8,7 @@ import re
 from fastapi import APIRouter, Depends
 
 from .. import db
-from ..services import advisor
+from ..services import advisor, lyzr
 from .auth import ApiError, require
 
 log = logging.getLogger("advice")
@@ -37,7 +32,7 @@ def check_text(text: str, advice: dict) -> bool:
     return numbers_in(text) <= allowed_numbers(advice)
 
 
-async def _resolve(crop: str | None, collection_point_id: str | None, cluster_id: str | None):
+async def _resolve(crop: str | None, collection_point_id: str | None, cluster_id: str | None, who: dict):
     level = None
     if cluster_id:
         r = await db.pool.fetchrow("SELECT collection_point_id::text AS cp, crop_code, urgency_level FROM clusters WHERE id = $1::uuid", cluster_id)
@@ -46,6 +41,13 @@ async def _resolve(crop: str | None, collection_point_id: str | None, cluster_id
         collection_point_id, crop, level = r["cp"], r["crop_code"], r["urgency_level"]
     if not crop or not collection_point_id:
         raise ApiError(422, "MISSING_PARAMS")
+    if who["role"] == "agent":
+        allowed = await db.pool.fetchval("""
+            SELECT EXISTS (SELECT 1 FROM collection_points cp JOIN agents a ON a.fpo_id = cp.fpo_id
+                           WHERE a.id = $1::uuid AND a.active AND cp.id = $2::uuid)
+        """, who["sub"], collection_point_id)
+        if not allowed:
+            raise ApiError(404, "NOT_FOUND")
     a = await advisor.advise(db.pool, crop=crop, collection_point_id=collection_point_id, urgency_level=level)
     if not a:
         raise ApiError(404, "NO_PRICE_DATA")
@@ -53,15 +55,15 @@ async def _resolve(crop: str | None, collection_point_id: str | None, cluster_id
 
 
 @router.get("/advice")
-async def get_advice(crop: str | None = None, collection_point_id: str | None = None, cluster_id: str | None = None, _: dict = who_ok):
+async def get_advice(crop: str | None = None, collection_point_id: str | None = None, cluster_id: str | None = None, who: dict = who_ok):
     try:
-        return await _resolve(crop, collection_point_id, cluster_id)
+        return await _resolve(crop, collection_point_id, cluster_id, who)
     except ValueError:
         raise ApiError(404, "NOT_FOUND")
 
 
 async def _log(who, crop, source, model=None, tin=None, tout=None):
-    cost = (tin or 0) * PRICE_IN + (tout or 0) * PRICE_OUT if model else None
+    cost = (tin or 0) * PRICE_IN + (tout or 0) * PRICE_OUT if tin is not None and tout is not None else None
     await db.pool.execute("""INSERT INTO advice_log (who, crop_code, source, model, input_tokens, output_tokens, cost_usd)
                              VALUES ($1, $2, $3, $4, $5, $6, $7)""", who, crop, source, model, tin, tout, cost)
 
@@ -84,10 +86,21 @@ def _ask_model(advice: dict):
 
 @router.post("/advice/explain")
 async def explain(body: dict, who: dict = who_ok):
-    advice = await _resolve(body.get("crop"), body.get("collection_point_id"), body.get("cluster_id"))
+    advice = await _resolve(body.get("crop"), body.get("collection_point_id"), body.get("cluster_id"), who)
     text, source = advisor.template_explanation(advice), "TEMPLATE"
-    if os.getenv("ANTHROPIC_API_KEY"):
-        import asyncio
+    provider = os.getenv("ADVICE_PROVIDER", "").strip().lower()
+    if provider == "lyzr" and lyzr.configured():
+        try:
+            text = await lyzr.explain(advice)
+        except lyzr.InvalidExplanation:
+            outcome = "MODEL_REJECTED"
+        except Exception as exc:
+            log.warning("Lyzr unavailable (%s), using template", type(exc).__name__)
+            outcome = "MODEL_FAILED"
+        else:
+            source = outcome = "MODEL"
+        await _log(who["sub"], advice["crop"], outcome, "lyzr")
+    elif provider in ("", "anthropic") and os.getenv("ANTHROPIC_API_KEY"):
         try:
             t, tin, tout = await asyncio.to_thread(_ask_model, advice)
             if t and check_text(t, advice):
