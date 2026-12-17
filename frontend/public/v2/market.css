@@ -1,0 +1,63 @@
+.sitefoot{display:flex;justify-content:center;gap:8px;margin:20px auto;color:var(--muted);font-size:13px}
+.sitefoot button{padding:0 10px}
+.desk{display:grid;grid-template-columns:minmax(310px,35%) minmax(0,1fr);align-items:start;background:#fffef9;border:1px solid #e6e2d5;border-radius:26px;overflow:hidden}
+.supply{padding:24px;min-width:0}
+.supply .line .pill:first-child,.supply input{width:100%;min-width:0}
+.supply .line .pill:first-child{flex:1}
+.supply .line .pill:last-child{padding:0 12px}
+.count{margin:18px 0 5px;font-size:12px}
+.offer{width:100%;justify-content:space-between;min-height:76px;padding:14px 16px;border-radius:15px;text-align:left;color:#706655;font-size:12px;font-weight:500}
+.offer span:last-child{text-align:right}
+.offer b{font:550 18px Figtree;color:#392e23;margin-right:4px}
+.offer span:last-child b{font-size:16px;font-weight:650;margin:0}
+.offer small,.book small,.facts small{display:block;font:500 13px Figtree;letter-spacing:0;margin-top:5px}
+.offer b small{display:inline;font-size:12px}
+.chosen,.chosen:hover{background:linear-gradient(115deg,#e3e4ca,#f3f1dc)}
+#inspector{min-height:640px;border-left:1px solid var(--rule)}
+#inspector>p{padding:30px}
+.lothead{position:relative;overflow:hidden;background:linear-gradient(110deg,#524032,#745b45);color:#fffdf1;padding:32px 6%}
+.lothead small{color:var(--cream)}
+.lothead h2{font-size:45px;margin:7px 0 15px;letter-spacing:-1.5px}
+.lothead div{display:flex;align-items:center;gap:7px}
+.lothead .art{width:46%;max-width:340px;color:#f5eecd;opacity:.76;animation:enter .55s}
+.sheet{padding:0 6% 20px}
+.facts{display:flex;justify-content:space-between;gap:12px;padding:30px 0;font:500 clamp(18px,1.65vw,26px) Fraunces;letter-spacing:-.7px}
+.facts small{margin:0 0 9px}
+#bid,details{border-top:1px solid var(--rule)}
+#bid{padding:26px 0 16px}
+.bidrow{display:flex;align-items:end;gap:14px;margin-top:19px}
+.bidrow label{flex:1;min-width:0;margin:0;font-size:13px}
+.bidrow input{width:100%;border-radius:14px;height:45px;font-size:17px;font-weight:600;padding:0 12px}
+.bidrow .primary{height:45px}
+#coverage{margin:12px 0;line-height:1.45}
+summary{cursor:pointer;padding:20px 0;font-weight:650}
+summary small{float:right;font-weight:500}
+.sheet details img{max-width:100%;border-radius:14px}
+.book{grid-column:1/-1;padding:32px}
+.book h2{margin-bottom:15px}
+.book h2:not(:first-child){margin-top:35px}
+.book .task{padding:19px 4px}
+.book .task span:nth-child(2){margin-left:auto;text-align:right}
+.book .task svg{margin-left:8px}
+#geo{height:290px;border-radius:18px;isolation:isolate}
+.leaflet-tile-pane{filter:sepia(.45) saturate(.55)}
+form label:has(input[type=checkbox]){display:flex;align-items:center;gap:10px}
+input[type=checkbox]{accent-color:var(--brown);width:18px;min-height:20px}
+dialog p{line-height:1.6;font-size:15px}
+nav,.tabs{overflow:auto;scrollbar-width:none;max-width:100%}
+nav button,.tabs button{transition:color .25s;isolation:isolate}
+@media(max-width:1320px){nav button{padding:0 12px}nav button svg{display:none}}
+@media(max-width:1020px){.supply{padding:14px}.sheet{padding:0 4% 12px}.facts{display:grid;grid-template-columns:1fr 1fr}.bidrow{flex-wrap:wrap}.bidrow .primary{width:100%}}
+@media(max-width:899px){.desk{display:block}.supply{padding:18px}#lots{max-height:320px;overflow:auto}#lots:has(#geo){max-height:490px}#inspector{min-height:auto;border:none}.lothead h2{font-size:35px}.lothead .art{opacity:.5}.book{padding:18px}.sitefoot{flex-wrap:wrap;gap:0}.offer{padding:12px 7px}.offer small{font-size:12px}summary small{float:none;display:block;margin:6px 0 0 16px}}
+@media print{header,main,dialog button,#toast{display:none!important}dialog[open]{position:static;border:none;box-shadow:none;width:100%}dialog::backdrop{background:white}}
+
+#geo{background:linear-gradient(140deg,#f5eecd,#e9e8d5);font:500 13px Figtree,sans-serif}
+#geo svg{transition:none}
+#geo button{min-height:34px;padding:0 10px;border-radius:10px;color:var(--brown)}
+#geo button[hidden]{display:none}
+#geo .map-tools button,#geo .leaflet-tooltip{background:#fffefa;box-shadow:0 2px 8px #654d3e22;font-weight:700}
+#geo .map-tools button{margin:0 0 4px auto}
+#geo .leaflet-tooltip{border:none;padding:3px 6px;border-radius:7px;color:var(--brown)}
+#geo .leaflet-popup-content{margin:16px;font:500 14px Figtree,sans-serif}
+#geo .leaflet-popup-content button{margin-top:4px;background:#f6f5ee;width:100%}
+#geo .leaflet-popup-content button:hover{background:var(--cream)}
