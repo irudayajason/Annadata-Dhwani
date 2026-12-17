@@ -130,7 +130,9 @@ async def _trace(path: str, p: dict, code: int, ms: float = 0.0, note: str = "")
 async def _identify(request: Request, sid: str, p: dict) -> tuple[str, dict | None, str]:
     """The farmer for this call: the number we saved when WE placed the call (callmap), else, when Exotel started the call
     itself or the map is gone, the number Exotel reports (CallFrom/From/CallTo/To, normalised), if that is a registered farmer
-    we are allowed to call. Returns (phone, job, how)."""
+    we are allowed to call. With INBOUND_UNKNOWN_CALLERS=1 an unregistered caller is also answered (limited per number per
+    day); the engine then takes the unknown-caller path (language, PIN code, collection point, helper ticket).
+    Returns (phone, job, how)."""
     try:
         phone, job = await _callmap(sid)
         return phone, job, "callmap"
@@ -145,6 +147,18 @@ async def _identify(request: Request, sid: str, p: dict) -> tuple[str, dict | No
             await cache.redis.set(f"callmap:exotel:{sid}", cand, ex=CALLMAP_TTL)
             log.warning("call %s was not started by us: farmer taken from %s", sid[-6:], key)
             return cand, None, "fallback:" + key
+    if settings.inbound_unknown:                                    # someone dialled the line directly and is not registered yet
+        cand = normalize_e164(p.get("CallFrom", "") or p.get("From", ""))
+        if cand and cand != exophone and not cand[-10:].startswith("980000"):
+            day = datetime.now(timezone.utc).strftime("%Y%m%d")
+            key = f"inbound:unknown:{cand[-10:]}:{day}"
+            n = await cache.redis.incr(key)
+            await cache.redis.expire(key, 2 * 86400)
+            if n <= settings.inbound_unknown_per_day:
+                await cache.redis.set(f"callmap:exotel:{sid}", cand, ex=CALLMAP_TTL)
+                log.info("incoming call %s from an unregistered number: answered by the IVR", sid[-6:])
+                return cand, None, "inbound:unknown"
+            log.warning("incoming call %s from an unregistered number refused: daily limit reached", sid[-6:])
     raise HTTPException(403, detail={"error": "UNKNOWN_CALL"})
 
 

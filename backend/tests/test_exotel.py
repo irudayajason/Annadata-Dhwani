@@ -21,7 +21,7 @@ pytestmark = pytest.mark.skipif(not STACK_UP, reason="docker compose stack (Post
 SECRET = "s3cret-" + "x" * 24
 OVERRIDES = {"webhook_secret": SECRET, "exotel_sid": "annadata1", "exotel_api_key": "key1", "exotel_api_token": "tok1",
              "exophone": "08040000000", "exotel_app_id": "12345", "public_base_url": "https://demo.example",
-             "provider": "exotel", "team_phones": frozenset()}
+             "provider": "exotel", "team_phones": frozenset(), "inbound_unknown": False, "inbound_unknown_per_day": 5}
 
 
 class FakeExotel:
@@ -357,6 +357,24 @@ async def test_a_call_exotel_starts_itself_is_served_for_a_registered_team_farme
     # a number outside the team list, or one that is not a farmer at all, is refused
     assert (await http.get(url("gather"), params={"CallSid": "EXT2", "step": 1, "CallFrom": "0" + stranger[3:]})).status_code == 403
     assert (await http.get(url("gather"), params={"CallSid": "EXT3", "step": 1, "CallFrom": "09000000000"})).status_code == 403
+
+
+async def test_an_unregistered_caller_is_answered_only_when_inbound_calls_are_switched_on(env):
+    pool, fake, http = env
+    caller = "0" + "9" + uuid.uuid4().int.__str__()[:9]                           # a made-up mobile number, never dialled
+    first = {"CallSid": "IN" + uuid.uuid4().hex[:8], "step": 1, "CallFrom": caller}
+    assert (await http.get(url("gather"), params=first)).status_code == 403          # off by default: unchanged behaviour
+    object.__setattr__(settings, "inbound_unknown", True)
+    object.__setattr__(settings, "inbound_unknown_per_day", 2)
+    r = await http.get(url("gather"), params={**first, "CallSid": "IN-a"})
+    assert r.status_code == 200 and "gather_prompt" in r.json()                     # the IVR answers the call itself
+    assert not fake.requests                                                         # nothing is dialled
+    assert (await http.get(url("gather"), params={**first, "CallSid": "IN-b"})).status_code == 200
+    assert (await http.get(url("gather"), params={**first, "CallSid": "IN-c"})).status_code == 403   # daily limit per number
+    exo = {**first, "CallSid": "IN-d", "CallFrom": settings.exophone}
+    assert (await http.get(url("gather"), params=exo)).status_code == 403            # our own number is never a caller
+    seeded = {**first, "CallSid": "IN-e", "CallFrom": "09800009999"}
+    assert (await http.get(url("gather"), params=seeded)).status_code == 403         # simulator numbers stay off the real line
 
 
 async def test_every_exotel_request_is_traced_without_the_secret_or_full_numbers(env):

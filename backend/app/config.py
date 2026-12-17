@@ -57,6 +57,10 @@ class Settings:
     exotel_api_host: str = os.getenv("EXOTEL_API_HOST", "api.exotel.com")
     unknown_cb_ttl_s: int = int(os.getenv("UNKNOWN_CB_TTL_S", "60" if os.getenv("DEMO_MODE", "1") == "1" else "86400"))
     allow_any_destination: bool = os.getenv("ALLOW_ANY_DESTINATION", "0") == "1"   # only for a live launch to real farmers
+    # answer an incoming call from a number that is not a registered farmer with the IVR itself (Exotel only). Off by default:
+    # the ExoPhone must route incoming calls to the IVR flow. Each such number is limited per day; the caller pays for the call.
+    inbound_unknown: bool = os.getenv("INBOUND_UNKNOWN_CALLERS", "0") == "1"
+    inbound_unknown_per_day: int = int(os.getenv("INBOUND_UNKNOWN_PER_DAY", "5"))
     # real numbers the server may dial (last 10 digits of each TEAM_PHONES entry). Empty = no restriction.
     team_phones: frozenset = frozenset(re.sub(r"\D", "", p)[-10:] for p in re.split(r"[,;\s]+", os.getenv("TEAM_PHONES", "")) if p)
     # 0 = send exactly the Gather reply that worked on the first full call. 2 = ask Exotel to repeat the menu twice when nobody
