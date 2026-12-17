@@ -105,11 +105,15 @@ a `build.sh` (plain `aapt2`/`d8`, no Gradle).
 ## 4. The phone line (Exotel IVR)
 
 * **Number:** 080-472-90957. Give a missed call; the system hangs up and calls back.
-* **Who gets a callback:** real calls cost money per minute, so the server only dials numbers on its approved
-  list (`TEAM_PHONES`) and has a daily cap of 200 calls. Missed calls from other numbers are received and
-  logged under *Operations › Calls*, but no callback is placed. **To hear the full IVR from any device, use the
-  phone simulator at `/sim`.** It runs the same call engine, prompts and keypad flow. If you need a real
-  callback on your own phone, ask the team to add your number.
+* **Who gets a callback:** any Indian mobile number. Give a missed call from your own phone and the server
+  calls you back shortly.
+  * **Not registered yet?** On the callback, choose a language, type your village's six-digit PIN code and pick the
+    nearest collection point. The number is then registered and you hear the full menu. An administrator can also
+    add a farmer in advance under *Network › Farmers*.
+  * **Cost guards** (real calls cost money): at most 200 calls a day in total, and at most 3 callbacks per
+    number in 10 minutes or 6 a day. Seeded demo farmers (`+91 98000 000xx`) are simulator numbers and are never
+    dialled.
+  * **No phone handy?** The browser phone simulator at `/sim` runs the same call engine, prompts and keypad flow.
 * **Languages:** Kannada, Hindi, English (pre-recorded clips).
 * **Keypad menu:** 1 list a new crop · 2 status of my crops · 3 withdraw a crop · 4 market (sell-or-hold) advice ·
   5 store and borrow · 6 what buyers near you want · 0 a helper. Only an explicit **1** ever commits a listing. A dropped call resumes where it stopped.
@@ -226,7 +230,7 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/annadata_test REDIS_U
 * Price floors may come from saved mandi samples. Storage, transport and interest rates and the warehouse and
   lender partners are samples.
 * Kannada and Hindi prompt wording still needs native-speaker review.
-* Real callbacks go only to approved numbers (section 4).
+* Real callbacks are capped at 200 a day (section 4). After the cap, missed calls are still logged.
 
 ## Documents
 
