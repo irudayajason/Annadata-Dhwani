@@ -107,20 +107,17 @@ a `build.sh` (plain `aapt2`/`d8`, no Gradle).
 
 ## 4. The phone line (Exotel IVR)
 
-* **Number:** 080-472-90957. **Call it and stay on the line**: the IVR answers the call itself, so it works from
-  any phone. (The free missed-call-and-callback mode needs the team's Exotel account to finish business KYC; until
-  then Exotel only calls back numbers verified on that account.)
-* **Hear the full farmer menu from your own phone (2 minutes):**
-  1. Sign in as *Administrator* and open *Network › Farmers › Add farmer*.
-  2. Enter your name, your mobile number and a village, and pick a collection point.
-  3. Call 080-472-90957. You hear the language choice, consent and the full menu: list a crop, status, advice,
-     store and borrow, buyer demand.
-* **Calling from an unregistered number:** the IVR answers and says the number is not registered with an FPO. It
-  also opens a helper ticket (*Operations*) so the FPO can enrol the farmer. Each unregistered number is
-  answered up to 5 times a day.
-* **Cost guards:** callers pay for their own call. Real outgoing calls are capped at 20 a day, and seeded demo
-  farmers (`+91 98000 000xx`) are simulator numbers that never reach the real line.
-* **No phone handy?** The browser phone simulator at `/sim` runs the same call engine, prompts and keypad flow.
+* **Number:** 080-472-90957. Give a missed call: the system hangs up and calls you back, and the IVR runs on
+  that callback.
+* **Who gets a callback:** real calls cost money, so the server calls back only the team's approved phones
+  (`TEAM_PHONES`), at most 20 real calls a day. The team's Exotel trial account also only places calls to numbers
+  verified on that account; opening callbacks to every number needs Exotel business KYC. Missed calls from other
+  numbers are still received and shown under *Operations › Calls*.
+* **To hear the full IVR from any device, use the phone simulator at `/sim`.** It runs the same call engine,
+  prompts and keypad flow, with the seeded demo farmers.
+* **Registered vs unregistered:** a registered farmer hears the language choice, consent and the full menu. An
+  unregistered number hears that it is not registered with an FPO, and a helper ticket is opened for the FPO.
+  Administrators add farmers under *Network › Farmers*.
 * **Languages:** Kannada, Hindi, English (pre-recorded clips).
 * **Keypad menu:** 1 list a new crop · 2 status of my crops · 3 withdraw a crop · 4 market (sell-or-hold) advice ·
   5 store and borrow · 6 what buyers near you want · 0 a helper. Only an explicit **1** ever commits a listing. A dropped call resumes where it stopped.
@@ -237,8 +234,7 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5432/annadata_test REDIS_U
 * Price floors may come from saved mandi samples. Storage, transport and interest rates and the warehouse and
   lender partners are samples.
 * Kannada and Hindi prompt wording still needs native-speaker review.
-* The phone line answers calls directly. Free callbacks after a missed call need the Exotel account's business KYC
-  (section 4).
+* Real callbacks go only to the team's approved phones; opening them to everyone needs Exotel business KYC (section 4).
 
 ## Documents
 

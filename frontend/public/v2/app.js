@@ -291,7 +291,7 @@ function creds(){
 function apps(){
  pop('Android apps',`<p>Install on Android 8 or later. Allow “Install unknown apps” for your browser when asked. The Buyer and Agent apps already point to the live server.</p>
  <div class="tasks">${APPS.map(([n,f,ic,who])=>`<a class="task" href="${RELEASE+f}" download>${icon(ic)}<span>${n}<small>${who}</small></span>${icon('download')}</a>`).join('')}</div>
- <h2>Farmer phone line</h2><p>Call <a href="tel:${IVR.tel}"><b>${IVR.label}</b></a> and stay on the line: the voice menu answers in Kannada, Hindi or English. To hear the full farmer menu, first add your number as a farmer (Administrator › Network › Farmers). No phone handy? The phone simulator at <a href="/sim">/sim</a> plays the same call.</p>
+ <h2>Farmer phone line</h2><p>Give a missed call to <a href="tel:${IVR.tel}"><b>${IVR.label}</b></a> and answer the callback: the voice menu runs in Kannada, Hindi or English. Callbacks currently go to the team's registered phones only. Anyone can hear the same call in the phone simulator at <a href="/sim">/sim</a>.</p>
  <p><small>Server ${esc(API)}</small></p>`)
 }
 // after a successful sign-in: loads that role's live records
