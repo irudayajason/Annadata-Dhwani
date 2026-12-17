@@ -27,6 +27,19 @@ async def flush_redis(_: dict = admin):
     return {"ok": True}
 
 
+@router.get("/admin/calls")
+async def recent_calls(_: dict = admin):
+    """Call history for the dashboard's Calls tab: the last 100 sessions, phone numbers masked."""
+    rows = await db.pool.fetch("""SELECT s.phone, s.kind, s.state, s.outcome, s.provider, s.started_at, s.ended_at,
+                                         f.village, f.lang
+                                  FROM call_sessions s LEFT JOIN farmers f ON f.id = s.farmer_id
+                                  ORDER BY s.started_at DESC LIMIT 100""")
+    return {"calls": [{"phone_masked": mask(r["phone"]), "kind": r["kind"], "state": r["state"], "outcome": r["outcome"],
+                       "provider": r["provider"], "village": r["village"], "lang": r["lang"],
+                       "started_at": r["started_at"].isoformat(),
+                       "ended_at": r["ended_at"].isoformat() if r["ended_at"] else None} for r in rows]}
+
+
 @router.get("/ops/calls")
 async def ops_calls(_: dict = admin):
     sessions = await db.pool.fetch("""SELECT phone, kind, state, provider, version, updated_at FROM call_sessions

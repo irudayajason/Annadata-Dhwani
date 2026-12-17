@@ -1,81 +1,236 @@
 # Annadata Dhwani
 
-**Tech4Bharat hackathon, Problem Statement 6.1.**
+**Tech4Bharat hackathon · Problem Statement 6.1 · a marketplace for farmers who own only a button phone.**
 
-A marketplace for farmers who have only a button phone. A missed call gets a callback; the farmer lists produce with
-keypad digits in Kannada, Hindi or English. Small lots are pooled at a collection point, checked by an FPO agent,
-auctioned to wholesale buyers, and each farmer accepts or rejects the winning price on a phone call.
+A farmer gives a missed call and gets a callback. On that call the farmer lists produce with keypad digits, in
+Kannada, Hindi or English. Small lots are pooled at an FPO collection point and checked by an FPO agent (live photo
+and GPS). They are then auctioned to wholesale buyers. Each farmer accepts or rejects the winning price on a phone
+call. **The platform never holds money**: buyers pay the FPO directly.
 
-| Need | What the product does |
+---
+
+## 1. Evaluate it in five minutes
+
+Everything below is live and needs nothing installed.
+
+| What | Where |
 |---|---|
-| Market timing | Sell-or-hold advice: price here, at nearby mandis, and after holding, with a range and confidence |
-| Perishability | Shelf-life urgency shortens the bidding window |
-| Storage-pledge credit | Warehouse booking, receipt and loan offer, accepted by keypad |
-| Buyer demand | Buyers post requirements that farmers hear on the phone |
+| **Web dashboard** (all roles) | **https://annadata-dhwani-nine.vercel.app** |
+| Backend API (always on, Railway) | https://api-production-56541bca.up.railway.app |
+| API health | https://api-production-56541bca.up.railway.app/health |
+| Interactive API docs | https://api-production-56541bca.up.railway.app/docs |
+| Farmer phone simulator (browser) | https://annadata-dhwani-nine.vercel.app/sim |
+| Farmer phone line (Exotel IVR) | **080-472-90957** (see section 4 before calling) |
+| Android apps (APK) | [Release v1.0.0](https://github.com/irudayajason/Annadata-Dhwani/releases/tag/v1.0.0) |
 
-The platform never holds money.
+### Sign-in credentials
+
+The password for every web account is **`Annadata@2026`**.
+
+| Role | Sign in with | What you can do |
+|---|---|---|
+| Administrator | `admin@demo.test` | Overview, approve or suspend buyers, farmers, agents, prices, deals, disputes, phone call log, audit trail |
+| FPO manager | `manager@demo.test` | Members, collection points, stock, buyer demand, settlements, record farmer payouts |
+| Warehouse operator | `warehouse@demo.test` | Stored lots: deposit and release (Store & Borrow) |
+| Wholesale buyer | `buyer1@demo.test` (Mysuru Grain Traders) | Crop market, map, live auction bids, requirements, crop watches, deals, statements |
+| Second buyer | `buyer2@demo.test` | Use it to outbid buyer 1 |
+| Lender | `lender@demo.test` | API only: `POST /api/auth/partner/login` with `"role":"lender"` |
+| FPO field agent (Agent app) | phone `+919800000101`, PIN **`2468`** | Verify clusters with photo and GPS, record pickups |
+| Second agent | phone `+919800000102`, PIN **`2468`** | |
+
+### Signing in
+
+The home page shows the **Sign in** card:
+
+* **One click per role.** Pick *Administrator*, *FPO manager*, *Warehouse operator* or *Wholesale buyer*. The
+  dashboard signs in to the live server with that role's evaluation account.
+* **Team sign in.** A form for any account: choose the role, then enter email and password. The fields are
+  pre-filled with the evaluation account.
+* **Admin · Review buyer requests.** Opens *Network › Buyers* as the administrator.
+* **Android apps and phone line.** APK downloads and the IVR number.
+
+Use **profile (top right) › Sign out or switch role** to change roles.
+
+All records come from the server, and every action is saved there and written to the audit trail. The dashboard
+refreshes itself every 20 seconds, so a bid placed in one browser shows up in another.
+
+---
+
+## 2. A guided walk-through
+
+1. **Buyer: bid in a live auction.**
+   1. Sign in as *Wholesale buyer*. The *Crop market* lists the real clusters (Ragi *Ready*, Maize *Collecting*,
+      Paddy *Bidding* with a countdown).
+   2. Open **Paddy**. You see the FPO grade, the agent's verification photo, the lots behind the cluster, and the
+      local market price with the fair farm-gate price (AFPP).
+   3. Enter a price at or above the minimum. Choose **Review bid › Place bid**. The bid goes to the server and
+      appears as *Leading* under *My bids*.
+   4. Try **Map view**, **Filters**, **Post requirement** (it reaches farmers on their calls) and **Watch crop**.
+2. **Second buyer: compete for the same cluster.** In a private window, sign in as `buyer2@demo.test` and outbid
+   buyer 1. When the timer ends, the server closes the auction. It then calls each farmer in the cluster to
+   accept or reject the price. Accepted lots become a **deal**.
+3. **Administrator: run the platform.**
+   1. Under *Network › Buyers*, approve or suspend a buyer.
+   2. Under *Network › Farmers*, add a farmer. The number must be within 5 km of a collection point.
+   3. Use *Trading › Deals / Prices* to view deals and edit a modal price.
+   4. *Operations › Calls* shows every real phone call (numbers are masked) and every simulator call.
+   5. *Operations › Activity* is the audit trail.
+4. **FPO manager: settle with farmers.** *Trading › Settlements* lists each farmer's share of a deal. After the
+   buyer pays the FPO and pickup is weighed, choose **Record payout** with the payment reference.
+5. **Warehouse operator: Store & Borrow.** Lots a farmer chose to store appear here. Choose **Deposit** to issue a
+   receipt (the lender's loan offer then reaches the farmer on a call), and **Release** to sell the lot later.
+6. **The farmer's side: the phone.** Open **/sim** and dial. You will hear the same voice prompts as the real
+   line. Use the keypad to list a crop, hear sell-or-hold advice, check status or answer a bid. You will see the
+   listing land in the buyer's market and the admin's call log.
+
+---
+
+## 3. Android apps
+
+Download the APKs from the [latest release](https://github.com/irudayajason/Annadata-Dhwani/releases/latest), or
+from **Android apps and phone line** on the sign-in card. Android 8 or later. When asked, allow *Install unknown
+apps* for your browser.
+
+| App | File | For | Sign in |
+|---|---|---|---|
+| Dhwani Buyer | `Dhwani-Buyer.apk` | Wholesale buyers | `buyer1@demo.test` / `Annadata@2026` |
+| Dhwani Agent | `Dhwani-Agent.apk` | FPO field agents (camera + GPS verification) | `+919800000101` / PIN `2468` |
+| Dhwani Farmer | `Dhwani-Farmer.apk` | Farmers | none (opens the dialer on 080-472-90957) |
+
+The Buyer and Agent apps are already set to the live server. Their sources are in `android/`. Each folder has
+a `build.sh` (plain `aapt2`/`d8`, no Gradle).
+
+---
+
+## 4. The phone line (Exotel IVR)
+
+* **Number:** 080-472-90957. Give a missed call; the system hangs up and calls back.
+* **Who gets a callback:** real calls cost money per minute, so the server only dials numbers on its approved
+  list (`TEAM_PHONES`) and has a daily cap of 200 calls. Missed calls from other numbers are received and
+  logged under *Operations › Calls*, but no callback is placed. **To hear the full IVR from any device, use the
+  phone simulator at `/sim`.** It runs the same call engine, prompts and keypad flow. If you need a real
+  callback on your own phone, ask the team to add your number.
+* **Languages:** Kannada, Hindi, English (pre-recorded clips).
+* **Keypad menu:** 1 list a new crop · 2 status of my crops · 3 withdraw a crop · 4 market (sell-or-hold) advice ·
+  5 store and borrow · 6 what buyers near you want · 0 a helper. Only an explicit **1** ever commits a listing. A dropped call resumes where it stopped.
+
+---
+
+## 5. How it is built
+
+```
+ Farmer (2G phone) ──missed call──► Exotel ──webhook──► ngrok static domain ─┐
+                                                                             │  (exotel-tunnel service)
+ Browser / Android apps ─────────── HTTPS / WebSocket ──────────────────────►├─► FastAPI api  (Railway, 1 worker)
+                                                                             │     ├─ PostgreSQL 16 + PostGIS (Railway)
+ Vercel (static dashboard: frontend/public/v2 + /sim) ───────────────────────┘     └─ Valkey/Redis (Railway)
+```
 
 | Part | Technology |
 |---|---|
-| Calls | Exotel (missed call, outbound, keypad), or the built-in phone simulator |
-| Backend | Python 3.12, FastAPI, one worker |
-| Data | PostgreSQL 16 with PostGIS; Valkey for live call state |
-| Web | React, Vite, Tailwind; the agent screens install as an app (PWA) |
-| Server | Docker Compose and Caddy (automatic HTTPS) |
+| Calls | Exotel (missed call, outbound callback, keypad), or the browser phone simulator |
+| Backend | Python 3.12, FastAPI with **exactly one worker** (job queue, auction closer, sweeper, scheduler and WebSocket hub run in-process) |
+| Data | PostgreSQL 16 with PostGIS (500 m geofence for agents, 5 km catchment for farmers); Valkey for live call state, Lua compare-and-set |
+| Web dashboard | Plain HTML/CSS/JS (`frontend/public/v2`): Figtree and Fraunces, Leaflet map, `live.js` connects it to the API |
+| Phone simulator | React + Vite (`frontend/src`, route `/sim`) |
+| Hosting | Railway (api, db, Redis, exotel-tunnel), Vercel (frontend) |
+| AI | Only *words* an already-computed advice result (Lyzr, with a template fallback); never on the live call path and never changes a number |
 
-## Run it on a laptop
+### Problem Statement 6.1
 
-Needs Docker, Python 3.12 and Node 22. The commands are for PowerShell, from the repository root.
-The whole tree must be present (see "Who owns what" in `CLAUDE.md`).
+| Need | What the product does |
+|---|---|
+| Market timing | Sell-or-hold advice: the price here, at nearby mandis, and after holding, with a range and confidence |
+| Perishability | Shelf-life urgency shortens the bidding window for perishable crops |
+| Storage-pledge credit | Warehouse booking, deposit receipt and loan offer, accepted by keypad |
+| Buyer demand | Buyers post requirements; farmers hear them on the phone |
 
-```powershell
-git clone https://github.com/irudayajason/Annadata-Dwani.git
-cd Annadata-Dwani
-Copy-Item .env.example .env          # first time only; the defaults use simulator phones and demo mode
+Platform fee: 1.5 % of the gross deal value.
+
+### Rules the code keeps
+
+* No LLM on the call path. Pricing, the auction, clustering, timers and money are deterministic Python/SQL.
+* Speech recognition may only *suggest* to a human; keypad digits decide.
+* Farmer phone numbers are masked on every screen and never sent to third parties.
+* Real calls are capped per day and limited to approved numbers.
+
+---
+
+## 6. Repository layout
+
+```
+backend/app/         FastAPI app: engine/ (call state machine), telephony/ (exotel, sim), services/, api/
+backend/scripts/     migrate, seed, price ingest, audio prewarm, e2e and load tests
+db/migrations/       SQL migrations, applied in order at start-up
+frontend/public/v2/  the web dashboard (index.html, style.css, app.js, market.js, live.js)
+frontend/src/        React app: the phone simulator (/sim)
+android/             Buyer, Agent and Farmer Android app sources
+audio/{kn,hi,en}/    voice prompt clips
+railway.json         Railway build and health check (Dockerfile at backend/Dockerfile)
+docs/                runbook, API reference, demo script, plans
+```
+
+---
+
+## 7. Run it on your own machine
+
+Needs Docker, Python 3.12 and Node 22.
+
+```bash
+git clone https://github.com/irudayajason/Annadata-Dhwani.git
+cd Annadata-Dhwani
+cp .env.example .env                 # first time only; defaults use simulator phones and demo mode
 docker compose up -d db cache
-python -m venv .venv
-.\.venv\Scripts\pip install -r backend\requirements.txt
-.\.venv\Scripts\python backend\scripts\migrate.py
+python3 -m venv .venv && .venv/bin/pip install -r backend/requirements.txt
+.venv/bin/python backend/scripts/migrate.py
 docker compose cp db/002_reference.sql db:/tmp/ref.sql
-docker compose exec db psql -U postgres -d annadata -v ON_ERROR_STOP=1 -v venue_lat=12.97 -v venue_lon=77.59 -v seed_pw=demo-password -v agent_pin=1234 -f /tmp/ref.sql
-.\.venv\Scripts\python backend\scripts\seed_demo.py
-.\.venv\Scripts\python -m uvicorn app.main:app --app-dir backend --port 8000
+docker compose exec db psql -U postgres -d annadata -v ON_ERROR_STOP=1 -v venue_lat=12.97 -v venue_lon=77.59 \
+  -v seed_pw=demo-password -v agent_pin=1234 -f /tmp/ref.sql
+.venv/bin/python backend/scripts/seed_demo.py
+.venv/bin/python -m uvicorn app.main:app --app-dir backend --port 8000
 ```
 
 In a second terminal:
 
-```powershell
+```bash
 cd frontend
-Set-Content .env.local "VITE_API_BASE=http://localhost:8000","VITE_WS_BASE=ws://localhost:8000" -Encoding ascii
-npm ci
-npm run dev                          # http://localhost:5173
+printf 'VITE_API_BASE=http://localhost:8000\nVITE_WS_BASE=ws://localhost:8000\n' > .env.local
+npm ci && npm run dev                # dashboard: http://localhost:5173/v2/index.html · simulator: /sim
 ```
 
-| Page | Who | Sign in |
-|---|---|---|
-| `/sim` | the farmer's phone (simulator) | none |
-| `/buyer`, `/register` | buyers | `buyer1@demo.test` at `/login` |
-| `/agent` | FPO field agent | `+919800000101`, the PIN you chose |
-| `/admin`, `/ops` | platform team | `admin@demo.test` |
-| `/fpo` | FPO manager | created by an admin |
-| `/warehouse`, `/lender` | storage and loan partners | created on the admin page |
+To point the dashboard at your local server, run this in the browser console:
+`localStorage.annaApi='http://localhost:8000'`. On a local server the demo password is the `seed_pw` you chose.
 
-## Test
+### Tests
 
-```powershell
+```bash
 docker compose exec db createdb -U postgres annadata_test      # once
-$env:DATABASE_URL="postgresql://postgres:postgres@localhost:5432/annadata_test"
-$env:REDIS_URL="redis://localhost:6379/1"
-$env:REQUIRE_STACK="1"
 cd backend
-..\.venv\Scripts\python -m pytest -q
+DATABASE_URL=postgresql://postgres:postgres@localhost:5432/annadata_test REDIS_URL=redis://localhost:6379/1 \
+  REQUIRE_STACK=1 ../.venv/bin/python -m pytest -q
 ```
 
-Open a new terminal before running the server again, so these variables are not carried over.
+### Deploying
+
+* **Backend:** `railway up` from the repository root. It builds `backend/Dockerfile`, checks `/health`, and always
+  restarts. Secrets live only in Railway variables, never in git.
+* **Frontend:** Vercel builds `frontend/` on every push to `main`. `frontend/vercel.json` sends `/` to the
+  dashboard.
+
+---
+
+## 8. Known limits
+
+* This is an evaluation server with `DEMO_MODE=1`. Trades have no financial effect. Seeded farmers
+  (`+91 98000 000xx`) are simulator numbers and are never dialled.
+* Price floors may come from saved mandi samples. Storage, transport and interest rates and the warehouse and
+  lender partners are samples.
+* Kannada and Hindi prompt wording still needs native-speaker review.
+* Real callbacks go only to approved numbers (section 4).
 
 ## Documents
 
-- [Runbook](docs/RUNBOOK.md): deploy, restore, rotate keys, what to do when Exotel fails
-- [API reference](docs/API.md)
-- [Demo script](docs/DEMO_SCRIPT.md)
-- [Current plan](docs/PLAN_V2.md)
+* [Runbook](docs/RUNBOOK.md): deploy, restore, rotate keys, Exotel failures
+* [API reference](docs/API.md) (also live at `/docs`)
+* [Demo script](docs/DEMO_SCRIPT.md)
+* [Plan](docs/PLAN_V2.md)

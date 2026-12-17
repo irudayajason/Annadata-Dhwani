@@ -10,6 +10,9 @@ export default defineConfig({
     tailwindcss(),
     VitePWA({
       registerType: "autoUpdate",
+      // The old build cached stale screens in visitors' browsers; this build replaces that worker with one that unregisters
+      // itself and clears its caches, so every visit loads the current dashboard from the network.
+      selfDestroying: true,
       includeAssets: ["favicon.svg"],
       manifest: {
         name: "Annadata Dhwani FPO agent",

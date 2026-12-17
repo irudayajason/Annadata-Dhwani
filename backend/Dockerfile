@@ -14,7 +14,8 @@ COPY backend backend
 COPY db db
 COPY contracts contracts
 COPY audio audio
-RUN mkdir -p audio/mix media && chown -R app:app audio/mix media
+# files copied from a checkout with owner-only permissions would be unreadable by the non-root user
+RUN chmod -R a+rX /srv && mkdir -p audio/mix media && chown -R app:app audio/mix media
 
 USER app
 EXPOSE 8000

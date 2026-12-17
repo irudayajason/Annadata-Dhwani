@@ -4,9 +4,16 @@
 // On non-2xx it throws ApiError with .status and .body (parsed JSON such as {"error":"CODE", ...}).
 
 // Unset (the production build behind Caddy): the API is on the same address as the page.
-export const API_BASE: string = import.meta.env.VITE_API_BASE || window.location.origin;
-export const WS_BASE: string =
-  import.meta.env.VITE_WS_BASE || `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`;
+// The always-on cloud API (Railway). The old laptop ngrok tunnel now only carries Exotel webhooks, so a build that still
+// has the ngrok address in its environment is sent to the cloud API directly.
+export const CLOUD_API = "https://api-production-56541bca.up.railway.app";
+const envApi = import.meta.env.VITE_API_BASE;
+const envWs = import.meta.env.VITE_WS_BASE;
+const stale = (u?: string) => !!u && u.includes("ngrok");
+export const API_BASE: string = stale(envApi) ? CLOUD_API : envApi || window.location.origin;
+export const WS_BASE: string = stale(envWs)
+  ? CLOUD_API.replace(/^https/, "wss")
+  : envWs || `${window.location.protocol === "https:" ? "wss" : "ws"}://${window.location.host}`;
 
 export class ApiError extends Error {
   status: number;
