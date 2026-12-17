@@ -284,7 +284,7 @@ function teamLogin(kind='admin'){
 function apps(){
  pop('Android apps',`<p>Install on Android 8 or later. Allow “Install unknown apps” for your browser when asked. The Buyer and Agent apps already point to the live server.</p>
  <div class="tasks">${APPS.map(([n,f,ic,who])=>`<a class="task" href="${RELEASE+f}" download>${icon(ic)}<span>${n}<small>${who}</small></span>${icon('download')}</a>`).join('')}</div>
- <h2>Farmer phone line</h2><p>Give a missed call to <a href="tel:${IVR.tel}"><b>${IVR.label}</b></a> and answer the callback from any mobile. Choose a language, then type your village PIN code to register; registered farmers hear the full menu in Kannada, Hindi or English.</p>
+ <h2>Farmer phone line</h2><p>Give a missed call to <a href="tel:${IVR.tel}"><b>${IVR.label}</b></a> and answer the callback (until Exotel KYC is complete, only the team's verified phones are called back). No callback? The phone simulator at <a href="/sim">/sim</a> plays the same call in Kannada, Hindi or English.</p>
  <p><small>Server ${esc(API)}</small></p>`)
 }
 // signs in with the evaluation account for a role, then loads that role's live records
