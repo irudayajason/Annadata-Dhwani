@@ -6,6 +6,10 @@ const RELEASE='https://github.com/irudayajason/Annadata-Dhwani/releases/latest/d
 const APPS=[['Dhwani Buyer','Dhwani-Buyer.apk','store','For wholesale buyers · sign in with your buyer account'],['Dhwani Agent','Dhwani-Agent.apk','user-round','For FPO field agents · sign in with phone and PIN'],['Dhwani Farmer','Dhwani-Farmer.apk','sprout','For farmers · opens the phone line, no account needed']]
 // sign-in endpoint kind for each dashboard role (index matches `roles` in app.js)
 const KINDS=['admin','fpo','warehouse','buyer']
+// Evaluation accounts, shown under "Sign-in credentials" in the footer so judges can get in quickly.
+// The server still checks every sign-in; these are demo accounts on the evaluation server only.
+const EVAL_PASSWORD='Annadata@2026'
+const CREDS=[['admin','admin@demo.test','Platform administrator'],['fpo','manager@demo.test','Keregodu Farmer Producer Company'],['warehouse','warehouse@demo.test','Test warehouse'],['buyer','buyer1@demo.test','Mysuru Grain Traders'],['buyer','buyer2@demo.test','Second buyer, to outbid the first']]
 const token={get(){try{return localStorage.getItem('token')}catch{return null}},set(t){try{t?localStorage.setItem('token',t):localStorage.removeItem('token')}catch{}}}
 class Problem extends Error{constructor(status,body){super(body?.message||body?.error||('HTTP '+status));this.status=status;this.body=body}}
 async function call(method,path,body,headers={}){

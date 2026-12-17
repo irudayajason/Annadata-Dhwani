@@ -47,7 +47,9 @@ Every screen needs a sign-in. The dashboard never opens without the server accep
   its own role: an admin email entered on the buyer form is refused.
 * **Team sign in**: one form with a role picker, for any account.
 * **Admin · Review buyer requests**: the administrator sign-in, which then opens *Network › Buyers*.
-* The footer links to the **Android apps and phone line**, buyer registration, privacy and terms.
+* **Sign-in credentials** (last link in the footer of the sign-in page) lists every evaluation account. Its
+  *Sign in* button fills that role's form for you; press *Sign in* to enter.
+* The footer also links to the **Android apps and phone line**, buyer registration, privacy and terms.
 
 Five wrong passwords lock the account for 15 minutes. Use **profile (top right) › Sign out or switch role** to
 leave; signing out removes the session from the browser.

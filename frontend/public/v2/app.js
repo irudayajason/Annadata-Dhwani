@@ -77,7 +77,7 @@ function render(){
  footer()
 }
 function footer(){
- main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team sign in</a><a href="#apps" data-do="apps">Android apps and phone line</a><a href="#register" data-do="register">Register as a buyer</a><a href="#privacy" data-do="privacy">Privacy</a><a href="#terms" data-do="terms">Terms</a></footer>')
+ main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team sign in</a><a href="#apps" data-do="apps">Android apps and phone line</a><a href="#register" data-do="register">Register as a buyer</a><a href="#privacy" data-do="privacy">Privacy</a><a href="#terms" data-do="terms">Terms</a><a href="#creds" data-do="creds" class="credlink">Sign-in credentials</a></footer>')
 }
 function overview(){
  let deals=rows('Deals'),prev=db.Deals.filter(r=>r.day>=days&&r.day<days*2)
@@ -260,14 +260,14 @@ function login(){
  footer()
 }
 // Sign in: every role needs its own email and password; nothing opens without the server accepting them
-function teamLogin(kind=null,then=null){
+function teamLogin(kind=null,then=null,fill=null){
  const icons=['user-round','users','warehouse','store'], idx=kind==null?-1:KINDS.indexOf(kind)
  $('header').innerHTML=''
  main.innerHTML=`<section class="signin enter">${brand}<article class="login">${landscape(0)}<h1>${idx<0?'Team sign in':'Sign in'}</h1>
  ${idx<0?'<p>Use the account your team administrator gave you.</p>':`<p class="who">${icon(icons[idx])} ${roles[idx]}${then==='review'?' · review buyer requests':''}</p>`}
  <form id="team" class="signform">${idx<0?`<label>Role<select name="kind">${KINDS.map((k,i)=>`<option value="${k}">${roles[i]}</option>`).join('')}</select></label>`:''}
- <label>Email<input name="email" type="email" required autocomplete="username" placeholder="name@organisation.in" autofocus></label>
- <label>Password<span class="pw"><input name="password" type="password" required minlength="6" autocomplete="current-password"><button type="button" class="link" data-do="peek" aria-label="Show password">${icon('eye',18)}</button></span></label>
+ <label>Email<input name="email" type="email" required autocomplete="username" placeholder="name@organisation.in" autofocus value="${esc(fill?.[0]||'')}"></label>
+ <label>Password<span class="pw"><input name="password" type="password" required minlength="6" autocomplete="current-password" value="${esc(fill?.[1]||'')}"><button type="button" class="link" data-do="peek" aria-label="Show password">${icon('eye',18)}</button></span></label>
  <button class="primary">Sign in ${icon('arrow-right',16)}</button><p id="teamMsg" role="alert"></p></form>
  <a class="back" href="#login" data-do="role:-1">${icon('arrow-right',16)} All sign-in options</a></article></section>`
  const f=$('#team')
@@ -280,6 +280,13 @@ function teamLogin(kind=null,then=null){
   finally{button.disabled=false}
  }
  footer()
+}
+function creds(){
+ const icons={admin:'user-round',fpo:'users',warehouse:'warehouse',buyer:'store'}
+ pop('Sign-in credentials',`<p>Evaluation accounts on the live server. Every account uses the password <b class="cred">${EVAL_PASSWORD}</b></p>
+ <div class="tasks creds">${CREDS.map(([k,email,who],i)=>`<div class="task">${icon(icons[k])}<span><b>${roles[KINDS.indexOf(k)]}</b><small>${esc(who)}</small><code>${esc(email)}</code></span>${btn('useCred:'+i,'Sign in '+icon('arrow-right',14),'pill')}</div>`).join('')}
+ <div class="task">${icon('phone')}<span><b>FPO field agent (Agent app)</b><small>Phone and PIN, in the Dhwani Agent Android app</small><code>+919800000101 · PIN 2468</code></span></div></div>
+ <p><small>“Sign in” fills the form for you; the server still checks the password. Full walkthrough in the <a href="https://github.com/irudayajason/Annadata-Dhwani#readme" target="_blank" rel="noopener">README</a>.</small></p>`)
 }
 function apps(){
  pop('Android apps',`<p>Install on Android 8 or later. Allow “Install unknown apps” for your browser when asked. The Buyer and Agent apps already point to the live server.</p>
@@ -326,6 +333,8 @@ document.onclick=e=>{
  case 'review':modal.close();role=-1;document.body.classList.add('signed-out');return teamLogin('admin','review')
  case 'peek':{const p=control.previousElementSibling,show=p.type==='password';p.type=show?'text':'password';control.innerHTML=icon(show?'eye-off':'eye',18);control.setAttribute('aria-label',show?'Hide password':'Show password');return}
  case 'apps':return apps()
+ case 'creds':return creds()
+ case 'useCred':{const [kd,email]=CREDS[+k];modal.close();clearMarket();token.set(null);role=-1;sessionStorage.annaRole=-1;location.hash='login';document.body.classList.add('signed-out');return teamLogin(kd,null,[email,EVAL_PASSWORD])}
  case 'role':
   if(k==='-1'){clearMarket();token.set(null);location.hash='login';role=-1;sessionStorage.annaRole=-1;db=blank();modal.close();return render()}
   document.body.classList.add('signed-out');return teamLogin(KINDS[Number(k)])

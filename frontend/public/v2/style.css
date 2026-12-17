@@ -188,3 +188,16 @@ main .sitefoot a{text-decoration:none;font-weight:550;line-height:1.4}
  .login .task{padding:11px 8px}
  .signform label{margin-bottom:10px}
 }
+/* evaluation credentials dialog */
+main .sitefoot a.credlink{color:var(--brown);font-weight:700}
+.creds .task{cursor:default;align-items:center}
+.creds .task:hover{background:none}
+.creds code{display:block;margin-top:5px;font:600 13px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace;color:var(--ink);user-select:all}
+.creds .pill{flex:none;min-height:36px;padding:0 13px;font-size:13px;font-weight:650}
+b.cred{font:600 14px ui-monospace,SFMono-Regular,Menlo,monospace;background:#f3f1e7;padding:2px 7px;border-radius:6px;user-select:all}
+dialog:has(.creds){width:min(540px,94vw)}
+dialog .creds{max-height:none}
+.creds .task>svg{flex:none;width:20px;height:20px}
+.creds .task>span{min-width:0;flex:1}
+.creds code{overflow-wrap:normal;word-break:keep-all;white-space:nowrap}
+@media(max-width:420px){.creds code{font-size:12px}.creds .pill{padding:0 10px}}
