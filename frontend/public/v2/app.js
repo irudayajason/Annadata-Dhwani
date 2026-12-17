@@ -77,7 +77,7 @@ function render(){
  footer()
 }
 function footer(){
- main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team admin</a><a href="#apps" data-do="apps">Android apps</a>'+btn('register','Register as a buyer')+btn('privacy','Privacy')+btn('terms','Terms')+'</footer>')
+ main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team sign in</a><a href="#apps" data-do="apps">Android apps and phone line</a><a href="#register" data-do="register">Register as a buyer</a><a href="#privacy" data-do="privacy">Privacy</a><a href="#terms" data-do="terms">Terms</a></footer>')
 }
 function overview(){
  let deals=rows('Deals'),prev=db.Deals.filter(r=>r.day>=days&&r.day<days*2)
@@ -219,7 +219,7 @@ function download(){
 }
 function account(){
  return JSON.parse(localStorage.getItem('annaProfile:'+role)||'null')||
- {name:'',org:db.org||['Annadata Dhwani','FPO','Warehouse','Wholesale buyer'][role],email:ACCOUNTS[role]?.[1]||'',location:'',type:'Wholesale buyer'}
+ {name:'',org:db.org||['Annadata Dhwani','FPO','Warehouse','Wholesale buyer'][role],email:(()=>{try{return sessionStorage.annaEmail||''}catch{return ''}})(),location:'',type:'Wholesale buyer'}
 }
 function initials(){
  const name=account().name
@@ -256,28 +256,28 @@ function profile(){
 }
 function login(){
  $('header').innerHTML=''
- main.innerHTML=`<section class="signin enter">${brand}<article class="login">${landscape(0)}<h1>Sign in</h1><a class="team-link" href="#team" data-do="team">Team sign in</a><a class="team-link" href="#review" data-do="review">Admin · Review buyer requests</a><p>Evaluation accounts below open the live workspace. Every change is saved on the server.</p>${roles.map((r,i)=>btn('role:'+i,icon(['user-round','users','warehouse','store'][i])+r+icon('arrow-right'),'task')).join('')}${btn('apps',icon('download')+'<span>Android apps and phone line<small>Buyer, Agent and Farmer apps · IVR '+IVR.label+'</small></span>'+icon('arrow-right'),'task')}</article></section>`
+ main.innerHTML=`<section class="signin enter">${brand}<article class="login">${landscape(0)}<h1>Sign in</h1><a class="team-link" href="#team" data-do="team">Team sign in</a><a class="team-link" href="#review" data-do="review">Admin · Review buyer requests</a><p>Choose your role and sign in with your account.</p>${roles.map((r,i)=>btn('role:'+i,icon(['user-round','users','warehouse','store'][i])+r+icon('arrow-right'),'task')).join('')}</article></section>`
  footer()
 }
-// Team sign in: any account on the server, in the same card as the role list
-function teamLogin(kind='admin'){
- const kinds=[['admin','Administrator'],['fpo','FPO manager'],['warehouse','Warehouse operator'],['buyer','Wholesale buyer']]
- const idx=kinds.findIndex(k=>k[0]===kind)
+// Sign in: every role needs its own email and password; nothing opens without the server accepting them
+function teamLogin(kind=null,then=null){
+ const icons=['user-round','users','warehouse','store'], idx=kind==null?-1:KINDS.indexOf(kind)
  $('header').innerHTML=''
- main.innerHTML=`<section class="signin enter">${brand}<article class="login">${landscape(0)}<h1>Team sign in</h1><p>Use your team account. Evaluation accounts are filled in; the password for all of them is <b>${PASSWORD}</b>.</p>
- <form id="team"><label>Role<select name="kind">${kinds.map(([k,l])=>`<option value="${k}" ${k===kind?'selected':''}>${l}</option>`).join('')}</select></label>
- <label>Email<input name="email" type="email" required autocomplete="username" value="${esc(ACCOUNTS[idx][1])}"></label>
- <label>Password<input name="password" type="password" required autocomplete="current-password" value="${PASSWORD}"></label>
+ main.innerHTML=`<section class="signin enter">${brand}<article class="login">${landscape(0)}<h1>${idx<0?'Team sign in':'Sign in'}</h1>
+ ${idx<0?'<p>Use the account your team administrator gave you.</p>':`<p class="who">${icon(icons[idx])} ${roles[idx]}${then==='review'?' · review buyer requests':''}</p>`}
+ <form id="team" class="signform">${idx<0?`<label>Role<select name="kind">${KINDS.map((k,i)=>`<option value="${k}">${roles[i]}</option>`).join('')}</select></label>`:''}
+ <label>Email<input name="email" type="email" required autocomplete="username" placeholder="name@organisation.in" autofocus></label>
+ <label>Password<span class="pw"><input name="password" type="password" required minlength="6" autocomplete="current-password"><button type="button" class="link" data-do="peek" aria-label="Show password">${icon('eye',18)}</button></span></label>
  <button class="primary">Sign in ${icon('arrow-right',16)}</button><p id="teamMsg" role="alert"></p></form>
- ${btn('role:-1',icon('arrow-right')+'Back to all roles','task')}</article></section>`
+ <a class="back" href="#login" data-do="role:-1">${icon('arrow-right',16)} All sign-in options</a></article></section>`
  const f=$('#team')
- f.kind.onchange=()=>{f.email.value=ACCOUNTS[kinds.findIndex(k=>k[0]===f.kind.value)][1]}
  f.onsubmit=async e=>{
   e.preventDefault()
-  const k=f.kind.value
-  $('#teamMsg').textContent='Signing in…'
-  try{await signInAs(k,f.email.value.trim(),f.password.value);await enter(kinds.findIndex(x=>x[0]===k))}
-  catch(err){$('#teamMsg').textContent=say(err)}
+  const k=idx<0?f.kind.value:kind, button=f.querySelector('.primary')
+  $('#teamMsg').textContent='Signing in…';button.disabled=true
+  try{await signInAs(k,f.email.value.trim(),f.password.value);f.password.value='';await enter(KINDS.indexOf(k));if(then==='review')go('Network','Buyers')}
+  catch(err){$('#teamMsg').textContent=say(err);f.password.value='';f.password.focus()}
+  finally{button.disabled=false}
  }
  footer()
 }
@@ -287,17 +287,13 @@ function apps(){
  <h2>Farmer phone line</h2><p>Give a missed call to <a href="tel:${IVR.tel}"><b>${IVR.label}</b></a> and answer the callback (until Exotel KYC is complete, only the team's verified phones are called back). No callback? The phone simulator at <a href="/sim">/sim</a> plays the same call in Kannada, Hindi or English.</p>
  <p><small>Server ${esc(API)}</small></p>`)
 }
-// signs in with the evaluation account for a role, then loads that role's live records
+// after a successful sign-in: loads that role's live records
 async function enter(i){
  clearMarket();location.hash='';role=i;sessionStorage.annaRole=role
  main.innerHTML='<p class="enter">Loading live records…</p>'
  try{db=await loadLive(role);if(db.crops.length)crops=db.crops}
  catch(e){token.set(null);role=-1;sessionStorage.annaRole=-1;render();return notify(say(e))}
  go(role===3?'Marketplace':role===2?'Warehouse':'Overview')
-}
-async function quick(i){
- notify('Signing in as '+roles[i]+'…')
- try{await signInAs(ACCOUNTS[i][0],ACCOUNTS[i][1],PASSWORD);await enter(i)}catch(e){notify(say(e))}
 }
 function search(){
  pop('Search workspace','<input type="search" id="find" autofocus placeholder="Search by crop, name or ID"><div id="hits"></div>')
@@ -327,11 +323,12 @@ document.onclick=e=>{
 
  case 'profile':return profile()
  case 'team':modal.close();role=-1;document.body.classList.add('signed-out');return teamLogin()
- case 'review':return (async()=>{try{await signInAs('admin',ACCOUNTS[0][1],PASSWORD);await enter(0);go('Network','Buyers')}catch(err){notify(say(err))}})()
+ case 'review':modal.close();role=-1;document.body.classList.add('signed-out');return teamLogin('admin','review')
+ case 'peek':{const p=control.previousElementSibling,show=p.type==='password';p.type=show?'text':'password';control.innerHTML=icon(show?'eye-off':'eye',18);control.setAttribute('aria-label',show?'Hide password':'Show password');return}
  case 'apps':return apps()
  case 'role':
   if(k==='-1'){clearMarket();token.set(null);location.hash='login';role=-1;sessionStorage.annaRole=-1;db=blank();modal.close();return render()}
-  return quick(Number(k))
+  document.body.classList.add('signed-out');return teamLogin(KINDS[Number(k)])
  }
 }
 if(role>=0)enter(role);else render()

@@ -40,16 +40,17 @@ The password for every web account is **`Annadata@2026`**.
 
 ### Signing in
 
-The home page shows the **Sign in** card:
+Every screen needs a sign-in. The dashboard never opens without the server accepting an email and password.
 
-* **One click per role.** Pick *Administrator*, *FPO manager*, *Warehouse operator* or *Wholesale buyer*. The
-  dashboard signs in to the live server with that role's evaluation account.
-* **Team sign in.** A form for any account: choose the role, then enter email and password. The fields are
-  pre-filled with the evaluation account.
-* **Admin · Review buyer requests.** Opens *Network › Buyers* as the administrator.
-* **Android apps and phone line.** APK downloads and the IVR number.
+* **Choose your role** on the sign-in card (*Administrator*, *FPO manager*, *Warehouse operator* or
+  *Wholesale buyer*), then enter that role's email and password from the table above. An account only opens
+  its own role: an admin email entered on the buyer form is refused.
+* **Team sign in**: one form with a role picker, for any account.
+* **Admin · Review buyer requests**: the administrator sign-in, which then opens *Network › Buyers*.
+* The footer links to the **Android apps and phone line**, buyer registration, privacy and terms.
 
-Use **profile (top right) › Sign out or switch role** to change roles.
+Five wrong passwords lock the account for 15 minutes. Use **profile (top right) › Sign out or switch role** to
+leave; signing out removes the session from the browser.
 
 All records come from the server, and every action is saved there and written to the audit trail. The dashboard
 refreshes itself every 20 seconds, so a bid placed in one browser shows up in another.
@@ -88,7 +89,7 @@ refreshes itself every 20 seconds, so a bid placed in one browser shows up in an
 ## 3. Android apps
 
 Download the APKs from the [latest release](https://github.com/irudayajason/Annadata-Dhwani/releases/latest), or
-from **Android apps and phone line** on the sign-in card. Android 8 or later. When asked, allow *Install unknown
+from **Android apps and phone line** in the footer of the sign-in page. Android 8 or later. When asked, allow *Install unknown
 apps* for your browser.
 
 | App | File | For | Sign in |

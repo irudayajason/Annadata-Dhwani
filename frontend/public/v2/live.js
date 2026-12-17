@@ -3,10 +3,9 @@
 const API=(()=>{try{return localStorage.annaApi||'https://api-production-56541bca.up.railway.app'}catch{return 'https://api-production-56541bca.up.railway.app'}})()
 const IVR={label:'080-472-90957',tel:'+918047290957'}
 const RELEASE='https://github.com/irudayajason/Annadata-Dhwani/releases/latest/download/'
-const APPS=[['Dhwani Buyer','Dhwani-Buyer.apk','store','Wholesale buyers · buyer1@demo.test'],['Dhwani Agent','Dhwani-Agent.apk','user-round','FPO field agents · +919800000101 · PIN 2468'],['Dhwani Farmer','Dhwani-Farmer.apk','sprout','Farmers · opens the IVR dialer']]
-const PASSWORD='Annadata@2026'
-// Evaluation account for each dashboard role (index matches `roles` in app.js)
-const ACCOUNTS=[['admin','admin@demo.test'],['fpo','manager@demo.test'],['warehouse','warehouse@demo.test'],['buyer','buyer1@demo.test']]
+const APPS=[['Dhwani Buyer','Dhwani-Buyer.apk','store','For wholesale buyers · sign in with your buyer account'],['Dhwani Agent','Dhwani-Agent.apk','user-round','For FPO field agents · sign in with phone and PIN'],['Dhwani Farmer','Dhwani-Farmer.apk','sprout','For farmers · opens the phone line, no account needed']]
+// sign-in endpoint kind for each dashboard role (index matches `roles` in app.js)
+const KINDS=['admin','fpo','warehouse','buyer']
 const token={get(){try{return localStorage.getItem('token')}catch{return null}},set(t){try{t?localStorage.setItem('token',t):localStorage.removeItem('token')}catch{}}}
 class Problem extends Error{constructor(status,body){super(body?.message||body?.error||('HTTP '+status));this.status=status;this.body=body}}
 async function call(method,path,body,headers={}){
@@ -32,7 +31,7 @@ async function signInAs(kind,email,password){
  const path={admin:'/api/auth/admin/login',fpo:'/api/auth/fpo/login',buyer:'/api/auth/buyer/login'}[kind]||'/api/auth/partner/login'
  const r=await post(path,{email,password,...(kind==='warehouse'||kind==='lender'?{role:kind}:{})})
  token.set(r.token)
- try{sessionStorage.annaOrg=r.buyer?.org_name||r.partner?.name||r.admin?.name||''}catch{}
+ try{sessionStorage.annaOrg=r.buyer?.org_name||r.partner?.name||r.admin?.name||'';sessionStorage.annaEmail=email}catch{}
  return r
 }
 const quiet=p=>p.catch(()=>null)
