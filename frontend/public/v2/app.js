@@ -77,7 +77,7 @@ function render(){
  footer()
 }
 function footer(){
- main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team admin</a>'+btn('apps','Android apps')+btn('register','Register as a buyer')+btn('privacy','Privacy')+btn('terms','Terms')+'</footer>')
+ main.insertAdjacentHTML('beforeend','<footer class="sitefoot"><a href="#team" data-do="team">Team admin</a><a href="#apps" data-do="apps">Android apps</a>'+btn('register','Register as a buyer')+btn('privacy','Privacy')+btn('terms','Terms')+'</footer>')
 }
 function overview(){
  let deals=rows('Deals'),prev=db.Deals.filter(r=>r.day>=days&&r.day<days*2)
