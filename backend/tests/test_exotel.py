@@ -395,3 +395,22 @@ async def test_every_exotel_request_is_traced_without_the_secret_or_full_numbers
     admin = (await http.post("/api/auth/admin/login", json={"email": "admin@demo.test", "password": PASSWORD})).json()["token"]
     ev = (await http.get("/api/ops/exotel-trace?limit=10", headers={"Authorization": "Bearer " + admin})).json()["events"]
     assert ev[0]["path"] == "status" and len(ev) == 4
+
+
+async def test_a_flow_whose_applets_all_have_the_same_url_still_finishes_a_listing(env):
+    """The live `annadata-ivr` flow sends no ?step= at all (17-19 Dec 2026): every key used to count as a retry of the
+    first one, so a call moved one menu and then repeated it. Each prompt served must accept exactly one new key."""
+    pool, fake, http = env
+    (phone, _), = await setup_farmers(1)
+    sid = (await start_callback(pool, http, phone))["provider_call_id"]
+    g = lambda: http.get(url("gather"), params={"CallSid": sid})                       # noqa: E731
+    k = lambda d: http.get(url("digits"), params={"CallSid": sid, "digits": d})     # noqa: E731
+    assert (await g()).status_code == 200                                              # language menu
+    for d in ["1", "1", "3", "17", "1", "3600"]:                                       # language, consent, crop 3, qty, ok, price
+        assert (await k(d)).status_code == 200
+        assert (await g()).status_code == 200
+    assert (await k("1")).status_code == 200                                           # FINAL
+    assert (await k("1")).status_code == 200                                           # a retried Passthru: no second listing
+    q = await pool.fetch("""SELECT l.qty_qtl, l.ask_price FROM listings l JOIN farmers f ON f.id = l.farmer_id
+                            WHERE f.phone = $1""", phone)
+    assert len(q) == 1 and float(q[0]["qty_qtl"]) == 17 and float(q[0]["ask_price"]) == 3600

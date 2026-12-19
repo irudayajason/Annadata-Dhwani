@@ -275,6 +275,9 @@ async def gather(secret: str, request: Request):
         raise
     note = "" if how == "callmap" else how
     try:
+        # a prompt is being played: the next Passthru carries a new key press. Keyed by call, not by the applet's ?step=,
+        # so the flow works even when every applet has the same URL (or none) and when it loops back to one Gather.
+        await cache.redis.set(f"exo:fresh:{sid}", "1", ex=STATE_TTL)
         if step == 1 and not await cache.redis.set(f"exo:started:{sid}", "1", nx=True, ex=STATE_TTL):
             a = await _recall(sid)                                             # Exotel retried the first Gather
         elif step == 1:
@@ -323,17 +326,19 @@ async def digits(secret: str, request: Request):
     except HTTPException:
         await _trace("digits", p, 403, (time.time() - t0) * 1000, "unknown call")
         raise
-    seen = await cache.redis.get(f"exo:resp:{sid}:{step}")                    # a retried Passthru gets the same answer
-    if seen:
-        await _trace("digits", p, int(seen), (time.time() - t0) * 1000, "retry")
-        return _passthru(int(seen))
+    if not await cache.redis.getdel(f"exo:fresh:{sid}"):                       # no prompt since the last key: Exotel retried
+        seen = await cache.redis.get(f"exo:resp:{sid}")                          # the Passthru, which gets the same answer
+        await _trace("digits", p, int(seen or 200), (time.time() - t0) * 1000, "retry")
+        return _passthru(int(seen or 200))
+    turn = await cache.redis.incr(f"exo:turn:{sid}")
+    await cache.redis.expire(f"exo:turn:{sid}", STATE_TTL)
     if await cache.redis.exists(f"exo:busy:{sid}"):
         await _trace("digits", p, 404, (time.time() - t0) * 1000, "farmer busy on another call")
         return _passthru(404)
     d = strip_digits(p.get("digits") or p.get("Digits") or "")             # the parameter name is not documented consistently
     try:
         a = await process(request.app.state.deps, phone,
-                          Event(kind="digits" if d else "timeout", digits=d, call_id=sid, event_id=f"{sid}:d{step}",
+                          Event(kind="digits" if d else "timeout", digits=d, call_id=sid, event_id=f"{sid}:d{turn}",
                                 provider="exotel"))
     except Exception:
         log.exception("digits failed")
@@ -342,7 +347,7 @@ async def digits(secret: str, request: Request):
     code = 404 if a.hangup_now else 200
     if code == 200:
         await _remember(sid, a)
-    await cache.redis.set(f"exo:resp:{sid}:{step}", str(code), ex=STATE_TTL)
+    await cache.redis.set(f"exo:resp:{sid}", str(code), ex=STATE_TTL)
     await _trace("digits", p, code, (time.time() - t0) * 1000, ("" if how == "callmap" else how + " ") + f"-> state={a.state}")
     return _passthru(code)
 
