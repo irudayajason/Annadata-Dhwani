@@ -141,6 +141,14 @@ async def member_update(fid: str, body: dict, m: dict = Depends(manager)):
 
 # ---------------------------------------------------------------- collection points and agents (the admin code, own FPO only)
 
+@router.get("/fpo/listings")
+async def listings(limit: int = 200, m: dict = Depends(manager)):
+    """The FPO members' listings, newest first (the farmer's listing number, crop, quantity, asking price, point)."""
+    from ..services import views
+    async with db.pool.acquire() as conn:
+        return {"listings": await views.listing_rows(conn, m["fpo"], limit)}
+
+
 @router.get("/fpo/places")
 async def places(m: dict = Depends(manager)):
     p = await db.pool.fetch("""SELECT id::text, name, district_code, ST_Y(geog::geometry) AS lat, ST_X(geog::geometry) AS lon

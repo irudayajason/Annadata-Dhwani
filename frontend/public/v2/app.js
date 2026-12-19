@@ -6,10 +6,10 @@ const money=n=>'₹'+n.toLocaleString('en-IN'), sum=(a,key)=>a.reduce((s,r)=>s+r
 let crops=['Ragi','Paddy','Maize','Groundnut','Jowar'], yards=['Keregodu','Hosahalli','Mysuru'], buyers=['Malnad Foods','Kaveri Mills','Nandi Grains','Deccan Produce']
 const date=d=>new Date(Date.now()-d*86400000).toLocaleDateString('en-GB',{day:'numeric',month:'short'})
 const roles=['Administrator','FPO manager','Warehouse operator','Wholesale buyer']
-const groups={Marketplace:['Market','My bids','My deals','Requirements'],Trading:['Deals','Clusters','Demand','Prices'],Network:['Farmers','Buyers','Agents','Collection points','Partners'],Operations:['Requests','Calls','Disputes','Activity'],Reports:['Trade report','Ledger','Settlements']}
+const groups={Marketplace:['Market','My bids','My deals','Requirements'],Trading:['Listings','Deals','Clusters','Demand','Prices'],Network:['Farmers','Buyers','Agents','Collection points','Partners'],Operations:['Requests','Calls','Disputes','Activity'],Reports:['Trade report','Ledger','Settlements']}
 const nav={Overview:'layout-grid',Marketplace:'store',Trading:'scale',Network:'users',Operations:'activity',Reports:'chart-no-axes-combined',Warehouse:'warehouse'}
-const allowed=[Object.values(groups).flat(),['Deals','Clusters','Demand','Farmers','Agents','Collection points','Trade report','Settlements'],['Warehouse'],groups.Marketplace.slice(0,4)]
-function blank(){return {Deals:[],Clusters:[],Demand:[],Prices:[],Farmers:[],Buyers:[],Agents:[],'Collection points':[],Partners:[],Requests:[],Calls:[],Disputes:[],Activity:[],Warehouse:[],Settlements:[],market:[],offers:[],needs:[],watches:[]}}
+const allowed=[Object.values(groups).flat(),['Listings','Deals','Clusters','Demand','Farmers','Agents','Collection points','Trade report','Settlements'],['Warehouse'],groups.Marketplace.slice(0,4)]
+function blank(){return {Listings:[],Deals:[],Clusters:[],Demand:[],Prices:[],Farmers:[],Buyers:[],Agents:[],'Collection points':[],Partners:[],Requests:[],Calls:[],Disputes:[],Activity:[],Warehouse:[],Settlements:[],market:[],offers:[],needs:[],watches:[]}}
 let db=blank(),loading=false
 let role=location.hash==='#login'||!token.get()?-1:Number(sessionStorage.getItem('annaRole')??-1),page='Overview',tab='',days=7,filter='',query='',period='Daily',timer
 const visible=k=>allowed[role]?.includes(k)
@@ -69,7 +69,7 @@ function render(){
  const links=role===3?groups.Marketplace.slice(0,4):role===2?['Warehouse']:Object.keys(nav).filter(k=>k==='Overview'||groups[k]?.some(visible))
  $('header').innerHTML=`<div class="wrap">${brand}<nav>${links.map(k=>btn(role===3?'go:Marketplace:'+k:'go:'+k,icon(nav[k]||({Market:'store','My bids':'gavel','My deals':'handshake',Requirements:'file-text'})[k])+k,k===(role===3?tab:page)?'selected':'')).join('')}</nav><div class="tools">${buying?btn('watch',icon('eye',20),'round','Crop watches')+btn('yard',icon('warehouse',20),'round','My warehouse'):btn('search',icon('search',20),'round','Search records')+btn('queue',icon('bell',20)+(pending().length?'<i></i>':''),'round','Notifications')}${btn('profile',`<b>${esc(initials())}</b>${icon('chevron-down',15)}`,'profile',roles[role])}</div></div>`
  if(buying){marketPage();footer();return}
- let range=page==='Overview'||['Deals','Clusters','Trade report','Settlements','Ledger'].includes(tab)
+ let range=page==='Overview'||['Listings','Deals','Clusters','Trade report','Settlements','Ledger'].includes(tab)
  main.innerHTML=`<div class="line title"><div><small>${roles[role]} · ${db.org?esc(db.org)+' · ':''}Live workspace</small><h1>${page==='Overview'?'Marketplace overview':page}</h1></div><div class="tools">${range?`<label class="pill">${icon('calendar-days')}<select aria-label="Date range" id="range">${[7,14,30].map(n=>`<option value="${n}" ${n===days?'selected':''}>Last ${n} days</option>`).join('')}</select>${icon('chevron-down',15)}</label>`:''}${btn('export',icon('download')+'Export'+(page==='Overview'?' report':''),'primary')}</div></div><div class="enter">${page==='Overview'?overview():listing()}</div>`
  document.querySelector('nav .selected')?.scrollIntoView({block:'nearest',inline:'center'})
  if($('#range'))$('#range').onchange=e=>{days=+e.target.value;render()}
@@ -132,7 +132,7 @@ function rowAction(k,r){
 function table(k,a,compact=false){
  if(!a.length)return '<p>No matching records.</p>'
  let fields=compact?['id','name','Buyer','amount','status']:k==='Deals'?['id','name','Buyer','qty','amount','status']:Object.keys(a[0]).filter(f=>f[0]!=='_'&&f!=='day').slice(0,7)
- return `<div class="scroll"><table><thead><tr>${fields.map(f=>`<th>${f==='name'&&['Deals','Prices','Demand','Clusters','Trade report','Warehouse'].includes(k)?'Crop':labels[f]||f}</th>`).join('')}<th></th></tr></thead><tbody>${a.map(r=>`<tr data-do="${rowAction(k,r)}">${fields.map(f=>`<td>${f==='status'?`<span class="badge ${['Picked up','Active','Approved','Paid','Completed','Published'].includes(r[f])?'good':''}">${esc(r[f])}</span>`:format(f,r[f]??'—')}</td>`).join('')}<td>${btn(rowAction(k,r),icon('chevron-right',16),'arrow','View details')}</td></tr>`).join('')}</tbody></table></div>`
+ return `<div class="scroll"><table><thead><tr>${fields.map(f=>`<th>${f==='name'&&['Listings','Deals','Prices','Demand','Clusters','Trade report','Warehouse'].includes(k)?'Crop':f==='id'&&k==='Listings'?'Listing no.':labels[f]||f}</th>`).join('')}<th></th></tr></thead><tbody>${a.map(r=>`<tr data-do="${rowAction(k,r)}">${fields.map(f=>`<td>${f==='status'?`<span class="badge ${['Picked up','Active','Approved','Paid','Completed','Published'].includes(r[f])?'good':''}">${esc(r[f])}</span>`:format(f,r[f]??'—')}</td>`).join('')}<td>${btn(rowAction(k,r),icon('chevron-right',16),'arrow','View details')}</td></tr>`).join('')}</tbody></table></div>`
 }
 const editable=['Farmers','Prices']
 function listing(){

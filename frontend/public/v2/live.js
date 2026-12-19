@@ -58,16 +58,23 @@ function dealRow(x,place){
 }
 let cropNames={}
 const cropName=code=>cropNames[code]||pretty(code)
+function listingRow(l){
+ return {id:String(l.code),name:l.crop,place:l.point,Farmer:l.farmer,qty:l.qty_qtl,'Asking price':money(l.ask_price)+'/qtl',status:pretty(l.status),
+  Village:l.village||'—',Phone:l.phone,FPO:l.fpo_name,Cluster:'C-'+l.cluster_code+' · '+pretty(l.cluster_status),'Fair price floor':l.afpp_at_listing?money(l.afpp_at_listing)+'/qtl':'—',
+  'Listed by':l.source==='AGENT_PROXY'?'FPO agent for the farmer':l.provider==='exotel'?'Farmer · Exotel phone line':'Farmer · phone simulator',
+  Listed:new Date(l.created_at).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}),day:ago(l.created_at),_id:l.id}
+}
 function needRow(r){
  return {name:r.crop_name,place:(r.district_names||[]).join(', ')||'Anywhere',status:pretty(r.status),id:r.code,Quantity:r.qty_qtl+' qtl',Price:money(r.price_per_qtl)+'/qtl','Minimum grade':r.min_grade,'Need by':r.need_by,Bought:r.bought_qtl+' qtl',_id:r.id}
 }
 async function loadAdmin(d){
- const [deals,clusters,reqs,prices,farmers,buyers,agents,fpos,partners,audit,calls,crops]=await Promise.all([
+ const [deals,clusters,reqs,prices,farmers,buyers,agents,fpos,partners,audit,calls,crops,lots]=await Promise.all([
   get('/api/admin/deals'),get('/api/clusters'),quiet(get('/api/requirements')),quiet(get('/api/admin/prices/status')),get('/api/admin/farmers'),get('/api/admin/buyers'),
-  get('/api/admin/agents'),get('/api/admin/fpos'),quiet(get('/api/admin/partners')),quiet(get('/api/admin/audit')),quiet(get('/api/admin/calls')),quiet(get('/api/admin/crops'))])
+  get('/api/admin/agents'),get('/api/admin/fpos'),quiet(get('/api/admin/partners')),quiet(get('/api/admin/audit')),quiet(get('/api/admin/calls')),quiet(get('/api/admin/crops')),quiet(get('/api/admin/listings'))])
  for(const c of crops?.crops||[])cropNames[c.code]=c.name_en
  const where={};for(const c of clusters.clusters)where[c.id]=c.collection_point?.name
  d.Clusters=clusters.clusters.map(clusterRow)
+ d.Listings=(lots?.listings||[]).map(listingRow)
  d.Deals=deals.deals.map(x=>dealRow({...x,crop_name:cropName(x.crop_code)},where[x.cluster_id]))
  d.Disputes=d.Deals.filter(x=>x.status==='Disputed').map(x=>({name:'Deal dispute · '+x.name,place:x.place,status:'Open',Reference:x.id,Note:x._raw.dispute_note||'—',_deal:x._id}))
  d.Settlements=d.Deals.filter(x=>['Picked up','Paid','Payment reported'].includes(x.status)).map(x=>({name:x.Buyer,place:x.place,status:x.status==='Picked up'?'Due':'Paid',Deal:x.id,Weight:x.qty+' qtl',Amount:money(x.amount),day:x.day}))
@@ -86,11 +93,12 @@ async function loadAdmin(d){
  d.market=clusters.clusters.filter(c=>['OPEN','READY','BIDDING','CONFIRMING'].includes(c.status)).map(marketLot)
 }
 async function loadFpo(d){
- const [me,members,places,stock,demand,settle,clusters]=await Promise.all([get('/api/fpo/me'),get('/api/fpo/members'),get('/api/fpo/places'),get('/api/fpo/stock'),quiet(get('/api/fpo/demand')),get('/api/fpo/settlements'),quiet(get('/api/clusters'))])
+ const [me,members,places,stock,demand,settle,clusters,lots]=await Promise.all([get('/api/fpo/me'),get('/api/fpo/members'),get('/api/fpo/places'),get('/api/fpo/stock'),quiet(get('/api/fpo/demand')),get('/api/fpo/settlements'),quiet(get('/api/clusters')),quiet(get('/api/fpo/listings'))])
  d.org=me.fpo;d.manager=me.manager
  d.Farmers=members.members.map(f=>({name:f.name,place:f.village||'—',status:pretty(f.status),Language:LANG[f.lang]||'Not chosen',Phone:f.phone,'Collection point':f.point||'—','Live lots':f.live_lots}))
  d.Agents=(places.agents||[]).map(a=>({name:a.name,place:me.fpo,status:a.active?'Active':'Inactive',Phone:a.phone}))
  d['Collection points']=(places.points||[]).map(p=>({name:p.name,place:p.district_code,status:'Active',FPO:me.fpo,Latitude:p.lat,Longitude:p.lon}))
+ d.Listings=(lots?.listings||[]).map(listingRow)
  d.Clusters=(stock.stock||[]).map(s=>({name:s.crop,place:s.point,status:pretty(s.stage),qty:s.qty,Lots:s.lots}))
  d.Demand=(demand?.requirements||[]).map(needRow)
  d.Deals=(settle.deals||[]).map(x=>{const qty=(x.lots||[]).reduce((n,l)=>n+(l.actual_qtl||0),0);return {...dealRow({...x,crop_name:x.crop,qty_qtl:qty}),Buyer:'Wholesale buyer',amount:(x.lots||[]).reduce((n,l)=>n+(l.amount||0),0)||Math.round(qty*x.price_per_qtl)}})

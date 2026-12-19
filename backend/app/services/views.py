@@ -97,3 +97,28 @@ async def cluster_detail(conn, cluster_id, buyer_id=None) -> dict | None:
             "lots": [{"lot_no": i + 1, "qty_qtl": float(x["qty_qtl"]), "ask_price": float(x["ask_price"])}
                      for i, x in enumerate(lots)],
             "price_ref": price_ref, "msp": _f(msp)}
+
+
+async def listing_rows(conn, fpo_id: str | None = None, limit: int = 200) -> list[dict]:
+    """Each farmer listing, newest first: the number the farmer heard on the call, crop, quantity, asking price, where it
+    is pooled. fpo_id limits it to one FPO's members (FPO manager); None is every FPO (admin). Phone numbers are masked."""
+    from .phones import mask
+    rows = await conn.fetch("""
+        SELECT l.id::text, l.code, l.qty_qtl, l.ask_price, l.afpp_at_listing, l.guardrail, l.source, l.status, l.created_at,
+               f.name AS farmer, f.village, f.phone, cr.name_en AS crop, c.code AS cluster_code, c.status AS cluster_status,
+               cp.name AS point, fp.name AS fpo_name,
+               (SELECT s.provider FROM call_sessions s WHERE s.id = l.session_id) AS provider
+        FROM listings l JOIN farmers f ON f.id = l.farmer_id JOIN crops cr ON cr.code = l.crop_code
+             JOIN clusters c ON c.id = l.cluster_id JOIN collection_points cp ON cp.id = c.collection_point_id
+             JOIN fpos fp ON fp.id = f.fpo_id
+        WHERE ($1::uuid IS NULL OR f.fpo_id = $1::uuid)
+        ORDER BY l.created_at DESC LIMIT $2""", fpo_id, max(1, min(limit, 500)))
+    out = []
+    for r in rows:
+        d = dict(r)
+        d["phone"] = mask(r["phone"])
+        for k in ("qty_qtl", "ask_price", "afpp_at_listing"):
+            d[k] = float(d[k]) if d[k] is not None else None
+        d["created_at"] = r["created_at"].isoformat()
+        out.append(d)
+    return out

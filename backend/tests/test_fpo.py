@@ -139,3 +139,23 @@ def test_the_fpo_menu_replaces_the_district_ranking_for_its_members_only(world):
         assert menu(3) == ["ragi", "maize", "tur"] and menu(4) == ["sunflower", "tur", "jowar"]
         assert put(3, []).status_code == 200 and put(0, []).status_code == 200
         assert len(menu(3)) >= 3 and menu(3) != ["sunflower", "tur", "jowar"]  # back to the district ranking
+
+
+def test_listings_show_each_farmer_listing_with_its_number_to_admin_and_own_fpo(world):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as client:
+        t = Trade(client)
+        fpo_id = t.v("SELECT fpo_id::text FROM collection_points WHERE name = 'D4 test yard'")
+        fpo_name = t.v("SELECT name FROM fpos WHERE id = $1::uuid", fpo_id)
+        _, m = _manager(client, t, fpo_id)
+        codes = {int(r["code"]) for r in t.q("SELECT l.code FROM listings l JOIN clusters c ON c.id = l.cluster_id WHERE c.id = $1::uuid", t.cid)}
+        assert codes
+        mine = client.get("/api/fpo/listings", headers=hdr(m)).json()["listings"]
+        assert codes <= {x["code"] for x in mine}
+        assert {x["fpo_name"] for x in mine} == {fpo_name}                          # own FPO only
+        row = next(x for x in mine if x["code"] in codes)
+        assert row["qty_qtl"] == 5 and row["crop"] and row["point"] == "D4 test yard" and "•" in row["phone"]
+        everyone = client.get("/api/admin/listings", headers=hdr(t.ta)).json()["listings"]
+        assert codes <= {x["code"] for x in everyone}
+        assert client.get("/api/admin/listings", headers=hdr(t.tb)).status_code in (401, 403)

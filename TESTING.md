@@ -41,7 +41,9 @@ Open https://api-production-56541bca.up.railway.app/health. You should see `"db"
    If you hear the main menu again, that farmer already has a live lot of that crop: choose another crop.
 5. Type a quantity, for example **5#**, press **1** to confirm it, type a price such as **2400#**, and press **1**
    at the final question. You hear that the listing is saved.
-6. Back on the dashboard, the FPO's stock for that crop has gone up by your quantity and one lot. Also check:
+6. At the end of the call you hear a **listing number** (for example 27). On the dashboard open **Trading › Listings**
+   (FPO manager or admin): your listing is at the top with that number, the crop, quantity, asking price and
+   "Farmer · Exotel phone line" (or "phone simulator"). The FPO's stock for that crop has also gone up. Also check:
    - Admin (`admin@demo.test`) → **Operations › Calls**: your call is at the top with state `DONE`.
    - Buyer (`buyer1@demo.test`) → **Market**: the cluster for that crop shows the new total.
 
@@ -76,8 +78,8 @@ Open each page and check that it shows rows from the server (not an empty table)
 
 | Role | Pages | One action to try |
 |---|---|---|
-| Admin | Overview; Marketplace › Market, My bids, My deals, Requirements; Trading › Deals, Clusters, Demand, Prices; Network › Farmers, Buyers, Agents, Collection points, Partners; Operations › Requests, Calls, Disputes, Activity; Reports › Trade report, Ledger, Settlements | Network › Buyers: suspend and reinstate a buyer; Operations › Activity shows it |
-| FPO manager | Overview; Deals, Clusters, Demand; Farmers, Agents, Collection points; Trade report, Settlements | Settlements: mark a farmer as paid |
+| Admin | Overview; Marketplace › Market, My bids, My deals, Requirements; Trading › Listings, Deals, Clusters, Demand, Prices; Network › Farmers, Buyers, Agents, Collection points, Partners; Operations › Requests, Calls, Disputes, Activity; Reports › Trade report, Ledger, Settlements | Network › Buyers: suspend and reinstate a buyer; Operations › Activity shows it |
+| FPO manager | Overview; Listings, Deals, Clusters, Demand; Farmers, Agents, Collection points; Trade report, Settlements | Settlements: mark a farmer as paid |
 | Warehouse | Overview; Warehouse | Open a stored lot |
 | Buyer | Market, My bids, My deals, Requirements | Requirements: post a requirement, then see it under admin › Trading › Demand |
 

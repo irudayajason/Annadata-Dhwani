@@ -117,6 +117,14 @@ async def _farmer_status(fid: str, who: dict, to: str, action: str):
     return {"status": to}
 
 
+@router.get("/listings")
+async def listings(limit: int = 200, _: dict = admin):
+    """Every farmer listing, newest first, with the number the farmer heard at the end of the call."""
+    from ..services import views
+    async with db.pool.acquire() as conn:
+        return {"listings": await views.listing_rows(conn, None, limit)}
+
+
 @router.post("/farmers/{fid}/block")
 async def farmer_block(fid: str, who: dict = admin):
     return await _farmer_status(fid, who, "BLOCKED", "farmer.block")
