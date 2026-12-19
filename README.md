@@ -11,6 +11,8 @@ call. **The platform never holds money**: buyers pay the FPO directly.
 
 ## 1. Evaluate it in five minutes
 
+A full step-by-step test of the phone line, every dashboard page and the Android apps is in [TESTING.md](TESTING.md).
+
 Everything below is live and needs nothing installed.
 
 | What | Where |
@@ -118,7 +120,8 @@ a `build.sh` (plain `aapt2`/`d8`, no Gradle).
 * **Registered vs unregistered:** a registered farmer hears the language choice, consent and the full menu. An
   unregistered number hears that it is not registered with an FPO, and a helper ticket is opened for the FPO.
   Administrators add farmers under *Network › Farmers*.
-* **Languages:** Kannada, Hindi, English (pre-recorded clips).
+* **Languages:** Kannada, Hindi, English (pre-recorded clips). The caller chooses the language at the start of every
+  call (`ASK_LANG_EVERY_CALL=1`, the default).
 * **Keypad menu:** 1 list a new crop · 2 status of my crops · 3 withdraw a crop · 4 market (sell-or-hold) advice ·
   5 store and borrow · 6 what buyers near you want · 0 a helper. Only an explicit **1** ever commits a listing. A dropped call resumes where it stopped.
 
