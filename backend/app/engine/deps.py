@@ -23,6 +23,10 @@ class PgDeps:
     provider = settings.provider
     call_cap_s = settings.call_cap_s
 
+    @property
+    def ask_lang_every_call(self) -> bool:
+        return settings.ask_lang_every_call
+
     def __init__(self, pool):
         self.pool = pool
 

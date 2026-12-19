@@ -140,7 +140,7 @@ async def _start(deps, s: dict | None, ev: Event) -> tuple[Action, dict | None]:
         return await _enter(deps, s, "LANG"), s
     s.update(farmer_id=f["id"], district_code=f["district_code"], lang=f["lang"] or "kn")
     s["data"]["consented"] = bool(f["consented"])
-    if not f["lang"]:
+    if not f["lang"] or getattr(deps, "ask_lang_every_call", False):     # the farmer picks the language on each call
         return await _enter(deps, s, "LANG"), s
     if not f["consented"]:
         return await _enter(deps, s, "CONSENT"), s

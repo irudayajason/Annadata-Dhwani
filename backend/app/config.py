@@ -59,6 +59,8 @@ class Settings:
     allow_any_destination: bool = os.getenv("ALLOW_ANY_DESTINATION", "0") == "1"   # only for a live launch to real farmers
     # answer an incoming call from a number that is not a registered farmer with the IVR itself (Exotel only). Off by default:
     # the ExoPhone must route incoming calls to the IVR flow. Each such number is limited per day; the caller pays for the call.
+    # play the Kannada / Hindi / English menu at the start of every call, not only the first one
+    ask_lang_every_call: bool = os.getenv("ASK_LANG_EVERY_CALL", "1") == "1"
     inbound_unknown: bool = os.getenv("INBOUND_UNKNOWN_CALLERS", "0") == "1"
     inbound_unknown_per_day: int = int(os.getenv("INBOUND_UNKNOWN_PER_DAY", "5"))
     # real numbers the server may dial (last 10 digits of each TEAM_PHONES entry). Empty = no restriction.

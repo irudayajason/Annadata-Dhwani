@@ -3,7 +3,9 @@ import os
 
 import pytest
 
-from app.config import settings
+os.environ.setdefault("ASK_LANG_EVERY_CALL", "0")   # tests expect a returning farmer to skip the language menu
+
+from app.config import settings  # noqa: E402
 
 os.environ["DATA_GOV_KEY"] = ""                     # tests never call the live price service
 os.environ.setdefault("SEED_PASSWORD", "change-me")   # what the test seed uses when there is no .env (CI)
