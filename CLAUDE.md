@@ -4,11 +4,47 @@ A marketplace for farmers who have only a 2G button phone. Missed call, automate
 small lots pooled at an FPO collection point, verified by an FPO agent, auctioned to wholesale buyers, and accepted
 or rejected by each farmer on a phone call. The platform never holds money.
 
-## Repo status and who owns what (15 Dec 2026)
+## Live system (19 Dec 2026): read this first
 
-`origin` is github.com/irudayajason/Annadata-Dwani (spelled "Dwani"). The code came from the previous repo
-(DarshanKumarM8/Annadata-Dhwani, `main` @ `47e9e07`), split into four disjoint sets, and all four are now on `main`
-at the paths below. The tree matches the old repo file for file, apart from `README.md` and this file.
+`origin` is github.com/irudayajason/Annadata-Dhwani, branch `main`. Everything is hosted; nothing runs on a laptop.
+
+| Part | Where | How it updates |
+|---|---|---|
+| Web dashboard (v2) | https://annadata-dhwani-nine.vercel.app/ (redirects to `/v2/`) | **Automatically** on every push to `main` (Vercel builds `frontend/`) |
+| Backend API | https://api-production-56541bca.up.railway.app (`/health`) | **Only** with `railway up --service api --detach` from the repo root. A git push does NOT redeploy it |
+| Database / cache | Railway services `db` (Postgres 16 + PostGIS) and `Redis`, project `annadata-dhwani` | Migrations in `db/migrations/` run at API start-up |
+| Exotel webhook tunnel | Railway service `exotel-tunnel` (ngrok container → `api.railway.internal:8000`) | Leave alone: the Exotel flow points at its ngrok address |
+| Phone line | Exotel account `cmrit4`, ExoPhone 080-472-90957 | Exotel dashboard (see "Phone line" below) |
+| Android apps | GitHub release `v1.0.0` (Buyer, Agent, Farmer APKs); sources in `android/` | Built by `android/*/build.sh`, uploaded to a release by hand |
+
+- **Secrets live only in Railway variables** (`railway variables --service api`). Never commit them, never print
+  them. There is no `.env` needed to deploy. `.env.example` lists every variable for local runs.
+- To deploy the backend you need to be a member of the Railway project and logged in (`railway login`, then
+  `railway link` to project `annadata-dhwani`, environment `production`, service `api`).
+- Evaluator logins (all password `Annadata@2026`): `admin@demo.test`, `manager@demo.test`, `warehouse@demo.test`,
+  `buyer1@demo.test`, `buyer2@demo.test`; Agent app `+919800000101` / PIN `2468`. They are listed on the site
+  (footer → Sign-in credentials) and in README.md. Do not change them: the submission video and README use them.
+- `TESTING.md` is the step-by-step live test (phone line, every dashboard page, apps). Use it after each deploy.
+- Running a seed script against the cloud database (`dev_min_seed.py`, `dev_demo_clusters.py`) resets the
+  evaluator passwords and agent PINs. Do not, or set them back afterwards.
+
+### Phone line (Exotel), as configured now
+
+- ExoPhone → App Bazaar flow **"Annadata"** (missed call → `POST /tel/exotel/<secret>/missed`). The server queues a
+  callback; the job worker calls the farmer through flow **"annadata-ivr"**: 12 Gather (`/gather`) → Passthru
+  (`/digits`) pairs, every Passthru failure → Hangup. The applet URLs have no `?step=`: `exotel.py` treats a key press
+  as new when a Gather was served since the last one (fixed 19 Dec; before that every call moved one menu only).
+- Each Gather's "No input" branch is not connected yet, so a caller who presses nothing within the timeout is cut off.
+- Trial account, no KYC: callbacks go only to the 4 numbers in `TEAM_PHONES` (Exotel-verified co-workers), all
+  registered as Keregodu FPO farmers. `REAL_CALLS=on`, 20 real calls a day, 3 callbacks per number per 10 min,
+  6 a day. Credits are limited: test with the simulator (`/sim`) first, real calls last.
+- The caller picks Kannada / Hindi / English at the start of every call (`ASK_LANG_EVERY_CALL=1`). Voice prompts are
+  pre-recorded clips (Edge TTS); Bhashini is not wired in.
+- Diagnose a real call with the admin token: `GET /api/admin/calls`, `/api/ops/dtmf`, `/api/ops/exotel-trace`.
+- A finished listing is read out as a number ("your number is 27"); it shows on the dashboard under
+  Trading › Listings (admin and FPO manager).
+
+## Who owned what in the original split (15 Dec 2026)
 
 | Member | Owns |
 |---|---|
@@ -54,7 +90,7 @@ contracts/         clip ids, JSON fixtures (offline mandi price samples), states
 deploy/  docs/  mock/  docker-compose.yml  docker-compose.prod.yml
 ```
 
-## Run (PowerShell, from the repo root)
+## Run locally (optional: only to develop offline; PowerShell shown, use `source .venv/bin/activate` etc. on macOS)
 
 ```powershell
 Copy-Item .env.example .env          # first time only: never overwrite a filled .env
@@ -107,39 +143,30 @@ migrations twice, `npm audit` and the frontend build. `scripts\e2e.py` (browser 
 9. No secrets or farmer PII in git, logs or third-party requests. `.env` is never committed.
 10. Schema changes are new numbered migrations; never edit an applied one.
 
-## Priorities before 15 Dec
+## Open work (as of 19 Dec 2026)
 
-### (a) Lyzr explanation provider, in `backend/app/api/advice.py`
-- Today: `POST /api/advice/explain` calls Anthropic on demand when `ANTHROPIC_API_KEY` is set (no explicit
-  timeout), else `advisor.template_explanation`. No Lyzr code and no PII check exist yet.
-- Build: explanations **pre-computed** outside the request and call paths, 3 s hard timeout, fail-safe to the template
-  on any error, timeout or missing key.
-- Keep the existing `check_text` number check; add PII and hallucination checks. `check_text` only tests that each
-  number occurs in the result, so it does not catch swapped numbers or wrong words.
-- Send only the advice result: no names, phones, farmer IDs or free text.
-- `advice_log.source` has a CHECK constraint (`TEMPLATE`, `MODEL`, `MODEL_REJECTED`, `MODEL_FAILED`);
-  new values need a migration.
-- Open: does Lyzr replace the Anthropic path or sit in front of it? Get the Lyzr API shape from its docs, do not guess.
-
-### (b) Metrics export (SQL) for Orange Caterpillar / pitch validation
-- Baseline vs deal: `deals.price_per_qtl` against `listings.afpp_at_listing`, `price_floors.modal_price` and
-  `mandi_prices`, joined through `deal_lots`. State which baseline is used and its date.
-- Unit economics: `deals.platform_fee`, `ledger` (fees, storage, loan repayment), `farmer_payouts`,
-  `advice_log.cost_usd`, call counts. No per-call cost column: use the provider's written price.
-- Label demo/seed/simulator data as such. Never present it as real traction.
-
-### (c) Bhashini credentials integration
-- Only `BHASHINI_USER_ID`, `BHASHINI_API_KEY`, `BHASHINI_PIPELINE_ID` exist in `.env.example`; **no code uses them**.
-- Plan (`docs/PLAN_V2.md` section 3): pre-generate clips in `scripts/prewarm_audio.py`, 8 kHz mono WAV, Edge TTS as
-  fallback, native-speaker review. Request shapes: `FINAL_IMPLEMENTATION_PLAN.md` near line 1215.
-- Credentials go in `.env` only. The API terms are "proof of concept only"; confirm before commercial use.
+- **Exotel "No input" branches:** connect each Gather's "No input" to the Passthru next to it in flow
+  `annadata-ivr`, so silence replays the question instead of ending the call (`/digits` with no digits is a timeout).
+- **Real-call test after every telephony change** (`TESTING.md` section 2), one call at a time: credits are limited.
+- **Bhashini:** `BHASHINI_*` variables exist but no code uses them. Plan in `docs/PLAN_V2.md` section 3: pre-generate
+  clips in `scripts/prewarm_audio.py` (8 kHz mono WAV), Edge TTS fallback, native-speaker review. Never on the live
+  call path. Terms are "proof of concept only".
+- **Metrics export (SQL)** for pitch validation: deal price vs `listings.afpp_at_listing` / `price_floors.modal_price`
+  through `deal_lots`; unit economics from `deals.platform_fee`, `ledger`, `farmer_payouts`, `advice_log.cost_usd`.
+  Label demo/seed/simulator data as such.
+- Lyzr advice wording is built (`services/lyzr.py`, `api/advice.py`, `tests/test_lyzr.py`): keep its fail-safe to the
+  template and the number check.
+- Railway warns that `railway.json` (Config as Code) is deprecated; it keeps working until 2027-01-01.
+- Known flaky test: `tests/test_late_offer.py` can fail inside the full suite and passes on its own. Flush the test
+  Valkey index (`redis-cli -n 1 FLUSHDB`) before a full run, or stale rate-limit keys fail the Exotel tests.
 
 ## Known limits (say so if asked)
 
 - Price floors may come from saved fixtures when `DATA_GOV_KEY` is absent; rates for storage, transport, interest and
   shrinkage are placeholders; warehouse and lender partners are samples.
 - A stored lot is still sold from its original pickup point. "Sell at another mandi" needs `import_mandis.py` data.
-- Kannada and Hindi wording still needs native review. A real Exotel end-to-end run depends on the account being funded.
+- Kannada and Hindi wording still needs native review. Exotel is a trial account: callbacks reach only `TEAM_PHONES`
+  until KYC (needs a business certificate the team does not have).
 
 ## Documents, newest intent first
 
