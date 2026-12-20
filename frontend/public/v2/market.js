@@ -2,8 +2,8 @@
 let selectedLot,filters={},mapView=false,marketMap
 function clearMarket(){filters={};selectedLot=null;mapView=false}
 const isoDay=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10)
-// the buyer's own warehouse location stays in this browser; it is never sent to the server
-const myYard=()=>{try{return JSON.parse(localStorage.annaYard||'null')}catch{return null}}
+// the buyer's warehouse is saved on the server (logistics.js)
+const myYard=()=>db.logistics?.configured?{lat:db.logistics.warehouse_lat,lng:db.logistics.warehouse_lng}:null
 function remaining(c){
  let n=Math.ceil((c.close-Date.now())/60000)
  return c.status!=='Bidding'?c.status:n<=0?'Closed':Math.floor(n/60)+'h '+n%60+'m left'
@@ -12,7 +12,7 @@ function km(c){
  const yard=myYard()
  if(!yard||c.lat==null)return ''
  let distance=L.latLng(c.lat,c.lon).distanceTo(yard)/1000
- return ' · '+distance.toFixed(1)+' km'
+ return ' · ~'+Math.round(distance)+' km straight-line'
 }
 function watched(c){return db.watches.some(w=>w.name===c.name&&(w.region==='Anywhere'||w.region===c.district))}
 function available(){
@@ -92,6 +92,7 @@ function inspectLot(c){
  const avg=c.wavg||(c.qty?sum(c.lots.map(l=>({total:l.ask*l.weight})),'total')/c.qty:0)
  panel.innerHTML=`<div class="lothead">${landscape(Math.max(0,crops.indexOf(c.name))%4)}<small>${c.id} · ${c.district}, Karnataka</small><h2>${c.name}</h2><div>${icon('map-pin',16)} ${c.place}${km(c)}</div></div>
  <div class="sheet"><div class="facts"><div><small>Available</small>${c.qty} qtl</div><div><small>FPO grade</small>${c.grade||'Pending'}</div><div><small>Best bid / qtl</small>${c.best?money(c.best):'—'}</div><div><small>Auction</small>${remaining(c)}</div></div>
+ ${role===3||role===0?transportButton(c._id):''}
  ${active&&role===3?`<form id="bid"><h2>${leading?'Raise your bid':'Place a bid'}</h2><div class="bidrow"><label>Price per quintal (₹)<input name="price" type="number" min="${min}" value="${min}" required></label><label>Minimum quantity (qtl)<input name="qty" type="number" min="0.5" step="0.5" max="${c.qty}" value="${c.lots.filter(l=>l.ask<=min).reduce((n,l)=>n+l.weight,0)}" required></label><button class="primary">Review bid ${icon('arrow-right',16)}</button></div><p id="coverage"></p></form>`:'<p>'+(active?'Sign in as a wholesale buyer to bid.':c.status==='Confirming'?'Farmers are confirming the winning bid by phone.':c.grade?'Bidding has closed.':'Bidding opens after the FPO verifies this cluster.')+'</p>'}
  <details><summary>Farmer lots <small>${c.lots.length||'—'} lots · from ${money(c.ask)}/qtl</small></summary><table><thead><tr><th>Lot</th><th>Quantity</th><th>Ask per qtl</th></tr></thead><tbody>${c.lots.map((l,i)=>`<tr><td>${i+1}</td><td>${l.weight} qtl</td><td>${money(l.ask)}</td></tr>`).join('')}</tbody></table></details>
  <details><summary>Price references <small>Weighted ask ${money(+avg.toFixed(2))}/qtl</small></summary>${c.ref?`<p>Local market · ${money(+c.ref.modal_price)}/qtl · ${esc(c.ref.price_date||'')}. The weighted ask uses the quantity of each farmer’s lot.</p><p>Fair farm-gate price ${money(+c.ref.afpp)}${c.msp?' · MSP '+money(+c.msp):''} per qtl</p>`:'<p>The weighted ask uses the quantity of each farmer’s lot.</p>'}</details>
@@ -128,7 +129,7 @@ function marketForm(title,inputs,submit,callback){
  const f=modal.querySelector('form')
  f.onsubmit=e=>{e.preventDefault();callback(Object.fromEntries(new FormData(f)))}
 }
-function handleMarket(action,k){
+function handleMarket(action,k,i){
  const field=(name,label,attr='required')=>`<label>${label}<input name="${name}" ${attr}></label>`
  const select=(name,label,a,v)=>`<label>${label}<select name="${name}">${options(a,v)}</select></label>`
  switch(action){
@@ -160,8 +161,6 @@ function handleMarket(action,k){
  filters.only=true;tab='Market';act(post('/api/watches',{crop:b.crop,district_code:b.district||null}),'Watching '+(o.crops.find(c=>c.code===b.crop)?.name||'crop'))
  });break}
  case 'forget':filters.only=false;act(post('/api/watches/'+db.watches[+k]._id+'/remove'),'Watch removed');break
- case 'yard':{const y=myYard();marketForm('My warehouse','<p>Distances are straight-line estimates in kilometres. Kept in this browser only.</p>'+field('lat','Latitude','type=number step=any min=-90 max=90 required value="'+(y?.lat??'')+'"')+field('lng','Longitude','type=number step=any min=-180 max=180 required value="'+(y?.lng??'')+'"')+(y?btn('unyard','Clear location','link'):''),'Save location',b=>{localStorage.annaYard=JSON.stringify({lat:+b.lat,lng:+b.lng});modal.close();render();notify('Warehouse saved')});break}
- case 'unyard':localStorage.removeItem('annaYard');modal.close();render();notify('Location cleared');break
  case 'post':{
  const o=db.options||{crops:[],districts:[]}
  marketForm('Post requirement',`<label>Crop<select name="crop">${o.crops.map(c=>`<option value="${esc(c.code)}">${esc(c.name)}</option>`).join('')}</select></label><label>District<select name="district"><option value="">Anywhere</option>${o.districts.map(d=>`<option value="${esc(d.code)}">${esc(d.name)}</option>`).join('')}</select></label>`+field('qty','Quantity (qtl)','required type=number min=1 max=10000')+select('grade','Minimum grade',['A','B','C'])+field('price','Offer per quintal (₹)','required type=number min=1')+field('due','Needed by','required type=date min='+isoDay(1)+' max='+isoDay(180))+field('note','Notes (optional)','maxlength=240'),'Post requirement',b=>{
@@ -174,10 +173,10 @@ function handleMarket(action,k){
  case 'cancelNeed':act(post('/api/requirements/'+db.needs[k]._id+'/cancel'),'Requirement cancelled');break
  case 'purchase':{
  const d=db.Deals[k]
- pop('Statement · '+d.id,`<p>${d.name} · ${d.place} · ${date(d.day)}</p><dl><dt>${d.qty} qtl × ${money(d.price)}</dt><dd>${money(d.amount)}</dd><dt>Platform fee</dt><dd>${money(d.amount*.015)}</dd><dt>Status</dt><dd>${d.status}</dd></dl>${d._raw?.payment_ref?'<p>Reference '+esc(d._raw.payment_ref)+'</p>':''}${d._raw?.fpo?'<p>Pay '+esc(d._raw.fpo.name)+' · '+esc(d._raw.fpo.payee_details||'')+'</p>':''}${d.status==='Confirmed'?btn('payment:'+k,'Report payment','primary'):''}${btn('print','Print statement','pill')}`);break}
+ pop('Statement · '+d.id,`<p>${d.name} · ${d.place} · ${date(d.day)}</p><dl><dt>${d.qty} qtl × ${money(d.price)}</dt><dd>${money(d.amount)}</dd><dt>Platform fee</dt><dd>${money(d.amount*.015)}</dd><dt>Status</dt><dd>${d.status}</dd></dl>${d._raw?.cluster_id?transportButton(d._raw.cluster_id):''}${d._raw?.payment_ref?'<p>Reference '+esc(d._raw.payment_ref)+'</p>':''}${d._raw?.fpo?'<p>Pay '+esc(d._raw.fpo.name)+' · '+esc(d._raw.fpo.payee_details||'')+'</p>':''}${d.status==='Confirmed'?btn('payment:'+k,'Report payment','primary'):''}${btn('print','Print statement','pill')}`);break}
  case 'print':window.print();break
  case 'payment':marketForm('Report payment',field('reference','External payment reference'),'Submit reference',b=>act(post('/api/deals/'+db.Deals[k]._id+'/payment-reported',{payment_ref:b.reference}),'Awaiting FPO confirmation'));break
- default:return false
+ default:return handleLogistics(action,k,i)
  }
  return true
 }

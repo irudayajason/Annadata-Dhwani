@@ -14,7 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from . import cache, db, migrate
 from .config import ROOT, production_problems, settings
 from .engine.deps import PgDeps
-from .api import admin, advice, agent, agent_ui, auth, buyer, clusters, fpo, ops, partner, requirements, watches, ws
+from .api import admin, advice, agent, agent_ui, auth, buyer, clusters, fpo, logistics, ops, partner, requirements, watches, ws
 from .engine import guard
 from .services import bidding, errlog, jobs, obs, scheduler, sweeper
 from .telephony import exotel, sim
@@ -97,6 +97,7 @@ app.include_router(partner.router)
 app.include_router(auth.router)
 app.include_router(clusters.router)
 app.include_router(buyer.router)
+app.include_router(logistics.router)
 app.include_router(agent.router)
 app.include_router(agent_ui.router)
 app.include_router(ws.router)

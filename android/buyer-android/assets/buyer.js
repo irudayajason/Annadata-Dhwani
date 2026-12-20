@@ -67,6 +67,7 @@ async function start(form,register=false){
  }
  try{await refresh()}catch(err){token='';buyer=null;throw err}
  preferences=JSON.parse(localStorage.getItem(prefKey())||'{}')
+ await loadLogistics()
  document.body.className=''
  nav.innerHTML=tabs.map((label,i)=>btn('tab:'+i,icon(['store','gavel','clipboard-list','handshake'][i])+label,'')).join('')
  home(0)
@@ -120,9 +121,29 @@ setInterval(()=>{
  if($('#bid')&&!isOpen(selected))$('#bid button').disabled=true
 },10000)
 function watched(c){return db.watches.some(w=>c.crop_code===w.crop_code&&(!w.district_code||w.district_code===c.district_code)&&(!w.state||w.state===c.state))}
+// Warehouse, straight-line distance and local drivers come from the server (not available in the demo).
+let logistics=null
+const HUBS=[['Bengaluru',12.9716,77.5946],['Mysuru',12.2958,76.6394],['Mandya',12.5242,76.8958],['Tumakuru',13.3379,77.1173],['Hassan',13.0033,76.1004],['Hubballi',15.3647,75.124],['Davanagere',14.4644,75.9218],['Kochi',9.9312,76.2673]]
+async function loadLogistics(){
+ logistics=null
+ if(demo)return
+ try{logistics=await api('buyer/logistics')}catch(e){return}
+ if(logistics.configured)preferences.yard={lat:logistics.warehouse_lat,lng:logistics.warehouse_lng}
+}
+async function transport(id){
+ const c=selected,t=await api('clusters/'+id+'/transport'),o=t.origin,s=t.warehouse
+ returnTo=()=>renderCluster(c)
+ if(!s.configured)return screen('<h1>Distance &amp; transport</h1>'+note('Set your warehouse and cost per km first.')+btn('profile','Warehouse & Transport Setup','primary'),true)
+ screen('<h1>~'+t.distance_km+' km straight-line</h1><p>'+esc(s.warehouse_name)+' → '+esc(o.name)+', '+esc(o.district)+'</p>'+
+ line('Your own fleet · ₹'+s.own_cost_per_km+'/km',money(t.own_cost))+'<h3>FPO-verified local drivers</h3>'+
+ (t.drivers.map(d=>'<section>'+line(d.name+' · '+d.vehicle_type+' · ₹'+d.rate_per_km+'/km',money(d.cost))+
+ (d.trips>1?note('Needs '+d.trips+' trips for '+t.qty_qtl+' qtl; cost shown is one trip.'):d.savings>0?'<p><b>Save '+money(d.savings)+' with Local Verified Driver</b></p>':'')+
+ (t.requested_driver_id===d.id?note('Selected · call '+d.phone+' to confirm'):btn('driver:'+id+':'+d.id,'Select driver'))+'</section>').join('')||note('No verified driver is listed near this lot yet.'))+
+ '<small>One-way estimate for one trip. Sample drivers and rates.</small>',true)
+}
 function distance(c){
  if(!preferences.yard)return ''
- return ' · '+(L.latLng(preferences.yard).distanceTo(c.collection_point)/1000).toFixed(1)+' km'
+ return ' · ~'+Math.round(L.latLng(preferences.yard).distanceTo(c.collection_point)/1000)+' km straight-line'
 }
 function market(){
  return `<div class="line title"><h1>Crop market</h1>${round('watches','bell','Crop watches')}</div>
@@ -185,6 +206,7 @@ function renderCluster(c,values={}){
  const price=values.price||floor(c)
  const ref=c.price_ref
  screen(`<h1>${esc(c.crop_name)} · ${c.total_qtl} qtl</h1><p>C-${esc(c.code)} · ${esc(c.collection_point.name)} · ${esc(c.district)}${distance(c)}</p>
+ ${demo?'':btn('transport:'+c.id,'Check Distance & Transport')}
  <div class="quote">${landscape(1)}<div class="eyebrow">${c.best_bid?.mine?'Your leading bid':c.best_bid?'Best bid':'Minimum ask'}</div><h2>${money(c.best_bid?.price_per_qtl??c.min_ask)} / qtl</h2><div>${c.grade?'Grade '+esc(c.grade)+' · ':''}<span data-clock="${esc(c.id)}">${remaining(c)}</span></div></div>
  <details><summary>FPO inspection &amp; price references</summary>
  ${line('Agent grade',c.grade||'Awaiting check')}
@@ -305,11 +327,12 @@ function profile(){
  const y=preferences.yard
  screen(`<h1>Buyer profile</h1><h2>${esc(buyer.org_name)}</h2>${note(demo?'Demo · Changes stay on this device.':buyer.email+' · '+server)}
  <form id="profile"><label>Contact name<input name="name" value="${esc(preferences.name)}" maxlength="60"></label><label>Business type<select name="type">${['Wholesale buyer','Distributor','Processor','Retailer','Exporter'].map(v=>option(v,v,preferences.type)).join('')}</select></label>
- <h3>My warehouse</h3><p>Optional coordinates for straight-line distances to yards. These settings stay on your phone.</p>
+ <h3>Warehouse &amp; Transport Setup</h3><p>${demo?'Demo settings stay on this phone.':'Saved to your buyer account. Distances are straight-line.'}</p>
+ ${demo?'':`<label>Regional hub<select name="hub">${option('','Choose a hub')+HUBS.map((h,i)=>option(String(i),h[0])).join('')}</select></label><label>Warehouse name or town<input name="warehouse_name" maxlength="80" value="${esc(logistics?.warehouse_name)}"></label><label>Your own transport cost per km (₹)<input type="number" name="cost" min="1" max="1000" step="any" value="${logistics?.own_cost_per_km??28}"></label>`}
  <div class="pair"><label>Latitude<input type="number" name="lat" min="-90" max="90" step="any" value="${esc(y?.lat)}"></label><label>Longitude<input type="number" name="lng" min="-180" max="180" step="any" value="${esc(y?.lng)}"></label></div>
  ${submit('Save profile')}</form>${btn('watches',icon('bell')+'Crop watches')}${demo?btn('reset','Reset demo data','link'):''}${btn('login',icon('log-out')+'Sign out','link')}`,true)
 }
-async function action(key,id){
+async function action(key,id,extra){
  switch(key){
  case 'login':return login()
  case 'register':return login(true)
@@ -327,6 +350,8 @@ async function action(key,id){
  case 'watches':return watches()
  case 'removeWatch':return commit('watches/'+id+'/remove',{},()=>db.watches=db.watches.filter(w=>w.id!==id),'Watch removed',0)
  case 'cluster':return cluster(id)
+ case 'transport':return transport(id)
+ case 'driver':{await api('clusters/'+id+'/driver',{driver_id:extra});return transport(id)}
  case 'photo':{
  const src=await api(selected.photo_url)
  const img=new Image();img.alt='FPO inspection';img.className='sample';img.src=src
@@ -356,6 +381,8 @@ document.oninput=event=>{
  if(event.target.closest('#pickup'))estimatePickup()
 }
 document.onchange=event=>{
+ const f=event.target.closest('#profile'),h=f&&event.target.name==='hub'&&HUBS[event.target.value]
+ if(h&&event.target.value!==''){f.elements.warehouse_name.value=h[0];f.elements.lat.value=h[1];f.elements.lng.value=h[2]}
  if(event.target.closest('#request')&&event.target.name==='crop')limits()
 }
 document.onsubmit=event=>{
@@ -385,7 +412,10 @@ document.onsubmit=event=>{
  case 'profile':{
  if(Boolean(v.lat)!==Boolean(v.lng))throw Error('Enter both coordinates or leave both blank.')
  preferences={...preferences,type:v.type,name:v.name.trim(),yard:v.lat?{lat:+v.lat,lng:+v.lng}:null}
- savePrefs();home();return notice('Saved on this device')
+ if(!demo&&v.lat){
+ logistics=await api('buyer/logistics',{warehouse_name:v.warehouse_name.trim()||'My warehouse',warehouse_lat:+v.lat,warehouse_lng:+v.lng,own_cost_per_km:+v.cost})
+ }
+ savePrefs();home();return notice(!demo&&v.lat?'Warehouse saved':'Saved on this device')
  }
  case 'watch':{
  if(db.watches.some(w=>w.crop_code===v.crop&&(w.district_code||'')===v.district_code&&!w.state))throw Error('Already watching this crop.')

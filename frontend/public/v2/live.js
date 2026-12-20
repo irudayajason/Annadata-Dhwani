@@ -117,6 +117,7 @@ function marketLot(c){
 }
 async function loadBuyer(d){
  const [clusters,bids,deals,mine,open,watches,options]=await Promise.all([get('/api/clusters'),get('/api/bids/mine'),get('/api/deals/mine'),get('/api/requirements/mine'),quiet(get('/api/requirements')),quiet(get('/api/watches')),quiet(get('/api/requirements/options'))])
+ d.logistics=await quiet(get('/api/buyer/logistics'))
  d.options=options||{crops:[],districts:[]}
  for(const c of d.options.crops)cropNames[c.code]=c.name
  const code={};for(const c of clusters.clusters)code[c.id]=c

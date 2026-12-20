@@ -21,7 +21,7 @@ PUBLIC = {"/health", "/demo", "/demo/sample.jpg", "/audio/mix/{name}", "/media/v
 RULES = [("/api/admin", {"admin"}), ("/api/ops", {"admin"}), ("/api/agent", {"agent"}), ("/api/warehouse", {"warehouse"}),
          ("/api/lender", {"lender"}), ("/api/fpo", {"fpo_manager"}), ("/api/watches", {"buyer", "admin"}), ("/api/advice", {"agent", "buyer", "admin"}),
          ("/api/requirements/options", {"buyer", "agent", "admin"}), ("/api/requirements", {"buyer", "admin"}), ("/api/clusters", {"buyer", "admin"}),
-         ("/api/bids", {"buyer", "admin"}), ("/api/deals", {"buyer", "admin"})]
+         ("/api/bids", {"buyer", "admin"}), ("/api/buyer", {"buyer", "admin"}), ("/api/drivers", {"buyer", "admin", "fpo_manager"}), ("/api/deals", {"buyer", "admin"})]
 
 
 def all_routes():

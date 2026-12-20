@@ -239,7 +239,7 @@ function profile(){
  <button class="primary">Save profile</button>
  </form>
  <label class="task">${icon('activity')}Motion<input type="checkbox" role="switch" id="motion" ${localStorage.annaMotion==='off'?'':'checked'}></label>
- ${btn('apps',icon('download')+'Android apps and phone line','task')}${btn('role:-1',icon('log-out')+'Sign out or switch role','task')}`)
+ ${role===0||role===1?btn('drivers',icon('users')+'Local drivers and rates','task'):''}${btn('apps',icon('download')+'Android apps and phone line','task')}${btn('role:-1',icon('log-out')+'Sign out or switch role','task')}`)
  $('#account').onsubmit=e=>{
  e.preventDefault()
  for(const [key,value] of new FormData(e.target))user[key]=value.trim()
