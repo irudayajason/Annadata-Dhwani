@@ -61,6 +61,11 @@ def test_post_rules_and_who_sees_whom(rworld):
         assert client.get("/api/requirements", headers=hdr(t.tb)).json()["requirements"][0]["mine"] is True
         ag = client.get("/api/agent/requirements", headers=hdr(t.tag)).json()
         assert ag["requirements"][0]["buyer"]["org_name"].startswith("Deals test")
+        # the Farmer app reads without a login: name and terms, never the note
+        pub = client.get("/api/requirements/public?district=KA-MANDYA").json()["requirements"]
+        assert len(pub) == 1 and pub[0]["buyer"]["org_name"].startswith("Deals test") and "note" not in pub[0]
+        assert client.get("/api/requirements/public?district=KA-MYSURU").json()["requirements"] == []
+        assert client.get("/api/requirements?buyer_id=someone-else", headers=hdr(tb2)).status_code == 403
         # a buyer with a no-show strike cannot promise demand to farmers
         t.c.portal.call(db.pool.execute, "UPDATE buyers SET strikes = 1 WHERE email = $1", TEST_BUYERS[1])
         assert client.post("/api/requirements", headers=hdr(tb2), json=_req()).json()["error"] == "HAS_STRIKES"

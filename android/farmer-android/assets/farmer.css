@@ -59,7 +59,7 @@ label.row{margin:0}
 nav{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);width:min(94%,550px);background:#fffefa;box-shadow:0 5px 30px #654d3e21;border:1px solid var(--line);border-radius:35px;padding:7px;gap:0}
 nav:empty{display:none}
 nav button{flex:1;flex-direction:column;gap:3px;font-size:12px;font-weight:650;min-height:55px;color:var(--wood);z-index:1;transition:color .25s}
-nav:before{content:'';position:absolute;height:55px;left:7px;width:calc((100% - 14px)/4);border-radius:30px;background:var(--wood);transform:translateX(var(--pos));transition:transform .38s cubic-bezier(.2,.85,.25,1.1)}
+nav:before{content:'';position:absolute;height:55px;left:7px;width:calc((100% - 14px)/5);border-radius:30px;background:var(--wood);transform:translateX(var(--pos));transition:transform .38s cubic-bezier(.2,.85,.25,1.1)}
 nav .active,.segment .active{color:white}
 .segment{border-radius:28px;background:#eeebdf;padding:4px;gap:3px;margin:16px 0}
 .segment button{flex:1;font-size:14px;min-height:40px;border-radius:25px}

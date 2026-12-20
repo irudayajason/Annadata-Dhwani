@@ -1,6 +1,7 @@
 // Live connection: signs in to the Annadata Dhwani API and turns its answers into the records the dashboard draws.
 // Nothing here is sample data: every row comes from the server, and every action is sent to it.
-const API=(()=>{try{return localStorage.annaApi||'https://api-production-56541bca.up.railway.app'}catch{return 'https://api-production-56541bca.up.railway.app'}})()
+const LIVE_API=['localhost','127.0.0.1'].includes(location.hostname)?'http://localhost:8000':'https://api-production-56541bca.up.railway.app'
+const API=(()=>{try{return localStorage.annaApi||LIVE_API}catch{return LIVE_API}})()
 const IVR={label:'080-472-90957',tel:'+918047290957'}
 const RELEASE='https://github.com/irudayajason/Annadata-Dhwani/releases/latest/download/'
 const APPS=[['Dhwani Buyer','Dhwani-Buyer.apk','store','For wholesale buyers · sign in with your buyer account'],['Dhwani Agent','Dhwani-Agent.apk','user-round','For FPO field agents · sign in with phone and PIN'],['Dhwani Farmer','Dhwani-Farmer.apk','sprout','For farmers · opens the phone line, no account needed']]
@@ -101,7 +102,7 @@ async function loadFpo(d){
  d.Listings=(lots?.listings||[]).map(listingRow)
  d.Clusters=(stock.stock||[]).map(s=>({name:s.crop,place:s.point,status:pretty(s.stage),qty:s.qty,Lots:s.lots}))
  d.Demand=(demand?.requirements||[]).map(needRow)
- d.Deals=(settle.deals||[]).map(x=>{const qty=(x.lots||[]).reduce((n,l)=>n+(l.actual_qtl||0),0);return {...dealRow({...x,crop_name:x.crop,qty_qtl:qty}),Buyer:'Wholesale buyer',amount:(x.lots||[]).reduce((n,l)=>n+(l.amount||0),0)||Math.round(qty*x.price_per_qtl)}})
+ d.Deals=(settle.deals||[]).map(x=>({...dealRow({...x,crop_name:x.crop}),Buyer:'Wholesale buyer'}))
  d.Settlements=(settle.deals||[]).flatMap(x=>(x.lots||[]).map(l=>({name:l.farmer,place:l.village,status:l.paid_at?'Paid':x.payable?'Due':'Awaiting pickup',Deal:'D-'+short(x.id),Crop:x.crop,Weight:l.actual_qtl!=null?l.actual_qtl+' qtl':'—',Amount:l.amount!=null?money(l.amount):'—',Reference:l.reference||'—',_deal:x.id,_lot:l.listing_id})))
  if(clusters)d.market=clusters.clusters.filter(c=>['OPEN','READY','BIDDING','CONFIRMING'].includes(c.status)).map(marketLot)
 }

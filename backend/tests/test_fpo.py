@@ -57,6 +57,8 @@ def test_settlement_shares_payout_once_and_export(world):
         _, m = _manager(client, t, fpo_id)
         t.verify()
         d = t.bid_and_deal()
+        deal = next(x for x in client.get("/api/fpo/settlements", headers=hdr(m)).json()["deals"] if x["id"] == d)
+        assert deal["qty_qtl"] > 0 and deal["gross_value"] == deal["qty_qtl"] * 3100          # shown before weighing
         lot = t.lots(d)[0]["listing_id"]
         r = client.post(f"/api/fpo/settlements/{d}/lots/{lot}/paid", headers=hdr(m), json={})
         assert r.status_code == 409 and r.json()["error"] == "NOT_WEIGHED"

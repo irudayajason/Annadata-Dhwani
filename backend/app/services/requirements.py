@@ -96,17 +96,26 @@ async def mine(pool, buyer_id: str) -> list[dict]:
 
 
 async def open_list(pool, viewer_buyer: str | None = None, show_buyer: bool = False, district: str | None = None,
-                    crop: str | None = None) -> list[dict]:
+                    crop: str | None = None, buyer_id: str | None = None) -> list[dict]:
     """Open requirements. Buyers do not see who the other buyers are; agents, FPOs and admins do (with their record)."""
     rows = await pool.fetch(_SELECT + """ WHERE r.status = 'OPEN' AND r.need_by >= current_date
         AND ($1::text IS NULL OR cardinality(r.districts) = 0 OR $1 = ANY(r.districts)) AND ($2::text IS NULL OR r.crop_code = $2)
-        ORDER BY r.need_by, r.created_at""", district, crop)
+          AND ($3::text IS NULL OR r.buyer_id::text = $3)
+        ORDER BY r.need_by, r.created_at""", district, crop, buyer_id)
     out = []
     for r in rows:
         v = _view(r, show_buyer)
         v["mine"] = viewer_buyer is not None and str(r["buyer_id"]) == viewer_buyer
         out.append(v)
     return out
+
+
+async def public_list(pool, district: str | None = None, crop: str | None = None) -> list[dict]:
+    """Open requirements that still want produce, as a farmer may see them: who is buying, what, at what price."""
+    keys = ("code", "crop", "crop_name", "qty_qtl", "remaining_qtl", "price_per_qtl", "min_grade", "need_by", "days_left",
+            "district_names")
+    return [{**{k: r[k] for k in keys}, "buyer": {"org_name": r["buyer"]["org_name"], "type": "Wholesale buyer"}}
+            for r in await open_list(pool, show_buyer=True, district=district, crop=crop) if r["remaining_qtl"] >= 1]
 
 
 async def cancel(pool, buyer_id: str, rid: str) -> dict:

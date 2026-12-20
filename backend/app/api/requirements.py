@@ -19,11 +19,20 @@ async def options(_: dict = Depends(require("buyer", "agent"))):
             "districts": [dict(d) for d in districts], "max_days": reqs.MAX_DAYS}
 
 
+@router.get("/requirements/public")
+async def public_requirements(district: str | None = None, crop: str | None = None):
+    """Open demand for the Farmer app, which has no login: business names and terms only, no notes or contact details."""
+    return {"requirements": await reqs.public_list(db.pool, district, crop)}
+
+
 @router.get("/requirements")
-async def open_requirements(district: str | None = None, crop: str | None = None, who: dict = Depends(require("buyer"))):
+async def open_requirements(district: str | None = None, crop: str | None = None, buyer_id: str | None = None,
+                            who: dict = Depends(require("buyer"))):
     """Open requirements. A buyer sees which are their own but not who posted the others; an admin sees everyone."""
     admin = who["role"] == "admin"
-    return {"requirements": await reqs.open_list(db.pool, None if admin else who["sub"], admin, district, crop)}
+    if buyer_id and not admin and buyer_id != who["sub"]:
+        raise ApiError(403, "FORBIDDEN")                  # buyers must not learn who posted what
+    return {"requirements": await reqs.open_list(db.pool, None if admin else who["sub"], admin, district, crop, buyer_id)}
 
 
 @router.post("/requirements")

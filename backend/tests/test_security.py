@@ -15,7 +15,8 @@ from test_reliability import STACK_UP
 ROLES = ("buyer", "agent", "admin", "warehouse", "lender", "fpo_manager")
 # no token needed. Everything else MUST require a role: adding an endpoint without one fails this file.
 PUBLIC = {"/health", "/demo", "/demo/sample.jpg", "/audio/mix/{name}", "/media/v/{name}", "/api/auth/buyer/login", "/api/auth/admin/login",
-          "/api/auth/partner/login", "/api/auth/buyer/register", "/api/auth/fpo/login", "/api/auth/agent/login", "/api/agent/login"}
+          "/api/auth/partner/login", "/api/auth/buyer/register", "/api/auth/fpo/login", "/api/auth/agent/login", "/api/agent/login",
+          "/api/requirements/public"}
 # prefix -> roles that may call it (admin also passes wherever a buyer may)
 RULES = [("/api/admin", {"admin"}), ("/api/ops", {"admin"}), ("/api/agent", {"agent"}), ("/api/warehouse", {"warehouse"}),
          ("/api/lender", {"lender"}), ("/api/fpo", {"fpo_manager"}), ("/api/watches", {"buyer", "admin"}), ("/api/advice", {"agent", "buyer", "admin"}),

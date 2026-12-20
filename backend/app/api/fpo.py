@@ -268,6 +268,7 @@ async def reports(m: dict = Depends(manager)):
 
 _LOTS = """
     SELECT d.id::text AS deal_id, c.code AS cluster_code, cr.name_en AS crop, d.status, d.price_per_qtl, d.payment_ref,
+           d.qty_qtl AS deal_qtl, d.gross_value,
            l.id::text AS listing_id, f.name AS farmer, f.village, f.phone, dl.actual_qtl,
            round(dl.actual_qtl * d.price_per_qtl, 2) AS amount, p.paid_at, p.reference
     FROM deals d JOIN clusters c ON c.id = d.cluster_id JOIN crops cr ON cr.code = c.crop_code
@@ -292,6 +293,7 @@ async def settlements(m: dict = Depends(manager)):
     for r in await _lots(m["fpo"], None):
         d = deals.setdefault(r["deal_id"], {"id": r["deal_id"], "cluster_code": r["cluster_code"], "crop": r["crop"],
                                             "status": r["status"], "price_per_qtl": float(r["price_per_qtl"]),
+                                            "qty_qtl": float(r["deal_qtl"]), "gross_value": float(r["gross_value"]),
                                             "payment_ref": r["payment_ref"], "payable": r["status"] == "PICKED_UP", "lots": []})
         d["lots"].append({"listing_id": r["listing_id"], "farmer": r["farmer"], "village": r["village"], "phone": mask(r["phone"]),
                           "actual_qtl": None if r["actual_qtl"] is None else float(r["actual_qtl"]),

@@ -9,6 +9,7 @@ import java.net.*;
 
 public class Farmer extends Activity {
     static final String HOME="https://farmer.invalid/";
+    static final String API="https://api-production-56541bca.up.railway.app";
     WebView web;
 
     @Override public void onCreate(Bundle state){
@@ -62,6 +63,27 @@ public class Farmer extends Activity {
     @Override public void onDestroy(){web.destroy();super.onDestroy();}
 
     public class Network {
+        // Read-only: the open buyer requirements. A native request, so browser origin rules do not apply.
+        @JavascriptInterface public void requirements(int id,String district){
+            if(!district.matches("(KA-[A-Z]{2,20})?")) return;
+            new Thread(()->{
+                HttpURLConnection c=null;
+                int status=0; String body="";
+                try{
+                    c=(HttpURLConnection)new URL(API+"/api/requirements/public"+(district.isEmpty()?"":"?district="+district)).openConnection();
+                    c.setConnectTimeout(12000);c.setReadTimeout(20000);c.setUseCaches(false);
+                    status=c.getResponseCode();
+                    ByteArrayOutputStream bytes=new ByteArrayOutputStream();
+                    try(InputStream in=status>=400?c.getErrorStream():c.getInputStream()){
+                        byte[] buf=new byte[8192];int n;
+                        while(in!=null&&(n=in.read(buf))!=-1){if(bytes.size()+n>1000000)throw new IOException();bytes.write(buf,0,n);}
+                    }
+                    body=bytes.toString("UTF-8");
+                }catch(Exception e){status=0;}finally{if(c!=null)c.disconnect();}
+                final int code=status; final String text=body;
+                runOnUiThread(()->{if(!isDestroyed())web.evaluateJavascript("demandReply("+id+","+code+","+org.json.JSONObject.quote(text)+")",null);});
+            }).start();
+        }
         @JavascriptInterface public void dial(String number){
             if(!number.matches("[+]?[0-9]{10,13}")) return;
             runOnUiThread(()->{
