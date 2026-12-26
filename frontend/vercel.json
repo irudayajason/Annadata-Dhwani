@@ -1,14 +1,16 @@
 {
   "redirects": [
     { "source": "/", "destination": "/v2/", "permanent": false },
-    { "source": "/(login|admin|buyer|fpo|ops|agent|warehouse|lender|register|privacy|terms)", "destination": "/v2/", "permanent": false },
-    { "source": "/v2", "destination": "/v2/", "permanent": false }
+    { "source": "/v2", "destination": "/v2/", "permanent": false },
+    {
+      "source": "/((?!v2/|sim$|sim/|assets/|sw\\.js|workbox-|registerSW\\.js|manifest\\.webmanifest|favicon|icon-).+)",
+      "destination": "/v2/",
+      "permanent": false
+    }
   ],
   "headers": [
     { "source": "/v2/(.*)", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
     { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }] }
   ],
-  "rewrites": [
-    { "source": "/((?!v2/|assets/|sw\\.js|workbox-|registerSW\\.js|manifest\\.webmanifest|favicon|icon-).*)", "destination": "/index.html" }
-  ]
+  "rewrites": [{ "source": "/sim/:path*", "destination": "/index.html" }]
 }

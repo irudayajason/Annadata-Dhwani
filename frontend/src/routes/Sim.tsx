@@ -1,26 +1,17 @@
 /**
- * Sim.tsx — Browser Phone Simulator route
+ * Sim.tsx — browser phone simulator (/sim): two phones, each acting as one seeded demo farmer.
  *
- * Mounts two Phone components side by side, each driven by a seeded
- * farmer from the demo dataset.
- *
- * Testing switches (global, applied to both phones):
- *   "Inject key bounce" — sends every digit twice (second 30-60 ms later, new seq)
- *   "Drop call"        — in-phone button: closes socket without hangup, reconnects after 2 s
- *
- * Farmer phone selector: each phone has its own dropdown of seeded demo farmers.
- * Farmers are defined as a const array in this file (editable later).
- *
- * Contract C6 protocol is fully implemented inside Phone.tsx.
+ * Look and motion come from the v2 dashboard: index.html loads /v2/style.css and /v2/art.js; sim.css adds the phones.
+ * Contract C6 (the call protocol) is implemented in components/sim/Phone.tsx.
  */
-
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { Phone } from "../components/sim/Phone";
-import { API_BASE, WS_BASE } from "../lib/api";
 
-// ---------------------------------------------------------------------------
-// Seeded demo farmer data (edit these to match db/002_reference.sql seeds)
-// ---------------------------------------------------------------------------
+// from /v2/art.js
+declare const brand: string;
+declare const landscape: (i: number) => string;
+
+// The seeded farmers (db/002_reference.sql, scripts/dev_min_seed.py)
 const DEMO_FARMERS: { phone: string; label: string }[] = [
   { phone: "+919800000001", label: "Ramesh, Keregodu" },
   { phone: "+919800000002", label: "Lakshmi, Keregodu" },
@@ -32,157 +23,55 @@ const DEMO_FARMERS: { phone: string; label: string }[] = [
   { phone: "+919800000008", label: "Geetha, Hosahalli" },
 ];
 
-// ---------------------------------------------------------------------------
-// FarmerSelector — per-phone dropdown
-// ---------------------------------------------------------------------------
-interface FarmerSelectorProps {
-  value: string;
-  onChange: (phone: string) => void;
-  id: string;
-}
-
-const FarmerSelector: React.FC<FarmerSelectorProps> = ({ value, onChange, id }) => (
-  <div className="mb-2 px-1">
-    <label
-      htmlFor={id}
-      className="block text-xs text-gray-400 mb-1 font-semibold uppercase tracking-wide"
-    >
-      Farmer
-    </label>
-    <select
-      id={id}
-      value={value}
-      onChange={(e) => onChange(e.target.value)}
-      className="w-full text-sm bg-gray-800 border border-gray-600 text-white rounded-lg px-2 py-1.5 focus:outline-none focus:ring-1 focus:ring-cyan-500"
-    >
-      {DEMO_FARMERS.map((f) => (
-        <option key={f.phone} value={f.phone}>
-          {f.label} · {f.phone}
-        </option>
-      ))}
-    </select>
-  </div>
+const Html: React.FC<{ className: string; html: string }> = ({ className, html }) => (
+  <div className={className} dangerouslySetInnerHTML={{ __html: html }} />
 );
 
-// ---------------------------------------------------------------------------
-// Sim route
-// ---------------------------------------------------------------------------
+const Line: React.FC<{ n: number; start: number; injectBounce: boolean }> = ({ n, start, injectBounce }) => {
+  const [phone, setPhone] = useState(DEMO_FARMERS[start].phone);
+  const label = DEMO_FARMERS.find((f) => f.phone === phone)?.label ?? phone;
+  return (
+    <section className="phone-line enter" style={{ animationDelay: `${n * 110}ms` }}>
+      <label className="pill farmer">
+        <small>Farmer</small>
+        <select value={phone} onChange={(e) => setPhone(e.target.value)} aria-label={`Farmer on phone ${n + 1}`}>
+          {DEMO_FARMERS.map((f) => <option key={f.phone} value={f.phone}>{f.label}</option>)}
+        </select>
+      </label>
+      <Phone key={phone} phone={phone} label={label} injectBounce={injectBounce} tone={n ? "sage" : "brown"} />
+    </section>
+  );
+};
+
+const Switch: React.FC<{ label: string; on: boolean; onChange: (on: boolean) => void }> = ({ label, on, onChange }) => (
+  <label className="switch">{label}
+    <input type="checkbox" role="switch" checked={on} onChange={(e) => onChange(e.target.checked)} />
+  </label>
+);
+
 export const Sim: React.FC = () => {
-  // Global testing switches
   const [injectBounce, setInjectBounce] = useState(false);
+  const [motion, setMotion] = useState(localStorage.annaMotion !== "off");   // the same setting as the dashboard profile
 
-  // Per-phone farmer selection
-  const [farmer1, setFarmer1] = useState(DEMO_FARMERS[0].phone);
-  const [farmer2, setFarmer2] = useState(DEMO_FARMERS[1].phone);
-
-  const farmerLabel = (phone: string) =>
-    DEMO_FARMERS.find((f) => f.phone === phone)?.label ?? phone;
+  useEffect(() => {
+    localStorage.annaMotion = motion ? "on" : "off";
+    document.body.classList.toggle("still", !motion);
+  }, [motion]);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-white p-6">
-      {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-2xl font-bold text-white tracking-tight">
-          📱 Phone Simulator
-        </h1>
-        <p className="text-sm text-gray-400 mt-1">
-          Annadata Dhwani · Browser IVR test tool · Contract C6
-        </p>
-      </div>
-
-      {/* Global Controls */}
-      <div className="mb-6 flex flex-wrap gap-4 items-center bg-gray-900 border border-gray-700 rounded-xl px-5 py-3">
-        <span className="text-sm font-semibold text-gray-300">🧪 Testing switches:</span>
-
-        {/* Inject key bounce toggle */}
-        <label className="flex items-center gap-2 cursor-pointer select-none">
-          <div
-            className={`relative w-10 h-5 rounded-full transition-colors ${
-              injectBounce ? "bg-orange-500" : "bg-gray-600"
-            }`}
-            onClick={() => setInjectBounce((v) => !v)}
-            role="checkbox"
-            aria-checked={injectBounce}
-            tabIndex={0}
-            onKeyDown={(e) => e.key === " " && setInjectBounce((v) => !v)}
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow transition-transform ${
-                injectBounce ? "translate-x-5" : ""
-              }`}
-            />
-          </div>
-          <span className="text-sm text-gray-200">
-            Inject key bounce
-            {injectBounce && (
-              <span className="ml-1.5 text-orange-400 font-semibold">(ON)</span>
-            )}
-          </span>
-        </label>
-
-        {/* Info about drop call */}
-        <span className="text-xs text-gray-500 ml-2 border-l border-gray-700 pl-3">
-          "Drop call" button appears on each phone during a live call.
-        </span>
-      </div>
-
-      {/* Bounce explanation */}
-      {injectBounce && (
-        <div className="mb-4 px-4 py-2 bg-orange-900/40 border border-orange-700 rounded-lg text-xs text-orange-300">
-          ↯ <strong>Bounce mode active:</strong> every digit key will be sent <em>twice</em>. The second copy
-          arrives 30–60 ms later with a new <code>seq</code>. Watch the debouncer on the backend ops screen.
-        </div>
-      )}
-
-      {/* Two phones side by side */}
-      <div className="flex flex-col lg:flex-row gap-6 items-start justify-center">
-        {/* Phone 1 */}
-        <div className="flex flex-col gap-2">
-          <FarmerSelector
-            id="farmer-1"
-            value={farmer1}
-            onChange={setFarmer1}
-          />
-          <Phone
-            key={farmer1 + "_1"}
-            phone={farmer1}
-            label={farmerLabel(farmer1)}
-            injectBounce={injectBounce}
-            dropCall={false}
-          />
-        </div>
-
-        {/* Divider */}
-        <div className="hidden lg:flex items-center self-stretch">
-          <div className="w-px bg-gray-800 h-full mx-2" />
-        </div>
-
-        {/* Phone 2 */}
-        <div className="flex flex-col gap-2">
-          <FarmerSelector
-            id="farmer-2"
-            value={farmer2}
-            onChange={setFarmer2}
-          />
-          <Phone
-            key={farmer2 + "_2"}
-            phone={farmer2}
-            label={farmerLabel(farmer2)}
-            injectBounce={injectBounce}
-            dropCall={false}
-          />
+    <div className="sim">
+      <Html className="field left" html={landscape(1)} />
+      <Html className="field right" html={landscape(0)} />
+      <div className="sim-top enter">
+        <Html className="mark" html={brand} />
+        <div className="tools">
+          <Switch label="Inject key bounce" on={injectBounce} onChange={setInjectBounce} />
+          <Switch label="Motion" on={motion} onChange={setMotion} />
         </div>
       </div>
-
-      {/* Footer notes */}
-      <div className="mt-8 text-xs text-gray-600 text-center space-y-1">
-        <p>
-          WebSocket: <code className="text-gray-500">{WS_BASE}/tel/sim/ws?phone=…</code>
-        </p>
-        <p>
-          Audio base: <code className="text-gray-500">{API_BASE}</code>
-        </p>
-        <p className="text-gray-700">Log colour: <span className="text-cyan-400">cyan = sent</span> · <span className="text-yellow-300">yellow = received</span> · <span className="text-gray-500">grey = info</span></p>
+      <div className="phones">
+        <Line n={0} start={0} injectBounce={injectBounce} />
+        <Line n={1} start={1} injectBounce={injectBounce} />
       </div>
     </div>
   );

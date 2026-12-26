@@ -18,11 +18,11 @@
  *
  * Testing switches (passed via props):
  *   injectBounce  — sends every digit twice, the second 30-60 ms later with a new seq
- *   dropCall      — closes the socket without sending hangup, reconnects after 2 s
+ * "Drop Call" on the phone closes the socket without sending hangup and reconnects after 2 s
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Keypad } from "./Keypad";
+import { Handset, Keypad } from "./Keypad";
 import { playDtmf } from "./dtmf";
 import { API_BASE, WS_BASE } from "../../lib/api";
 
@@ -53,8 +53,16 @@ interface PhoneProps {
   phone: string;
   label: string;
   injectBounce: boolean;
-  dropCall: boolean;
+  tone: "brown" | "sage";
 }
+
+// Why the server did not call back (telephony/sim.py "info" messages)
+const REFUSED: Record<string, string> = {
+  DUPLICATE: "Already called a moment ago. Wait a few seconds and try again.",
+  RATE_LIMITED: "Too many calls from this number. Try again in a few minutes.",
+  BUDGET: "Today's call limit is reached.",
+  BUSY: "This farmer is already on another call.",
+};
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -72,11 +80,14 @@ function randBetween(a: number, b: number): number {
 // ---------------------------------------------------------------------------
 let _logId = 0;
 
+const motionOff = () =>
+  localStorage.annaMotion === "off" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
 export const Phone: React.FC<PhoneProps> = ({
   phone,
   label,
   injectBounce,
-  dropCall,
+  tone,
 }) => {
   const [phoneState, setPhoneState] = useState<PhoneState>("idle");
   const [callId, setCallId] = useState<string | null>(null);
@@ -87,6 +98,9 @@ export const Phone: React.FC<PhoneProps> = ({
   const [pendingMissedCall, setPendingMissedCall] = useState(false);
   const [soundEnabled, setSoundEnabled] = useState(false);
   const [audioError, setAudioError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [typed, setTyped] = useState("");
+  const [recording, setRecording] = useState(false);
 
   const wsRef = useRef<WebSocket | null>(null);
   const seqRef = useRef<number>(0);
@@ -99,12 +113,14 @@ export const Phone: React.FC<PhoneProps> = ({
   const callTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const logRef = useRef<HTMLDivElement | null>(null);
+  const unmountedRef = useRef(false);
+  const analyserRef = useRef<AnalyserNode | null>(null);
+  const waveRef = useRef<HTMLDivElement | null>(null);
+  const tiltRef = useRef<HTMLDivElement | null>(null);
 
   // Keep mutable copies for closures
   const injectBounceRef = useRef(injectBounce);
-  const dropCallRef = useRef(dropCall);
   useEffect(() => { injectBounceRef.current = injectBounce; }, [injectBounce]);
-  useEffect(() => { dropCallRef.current = dropCall; }, [dropCall]);
 
   // ---------------------------------------------------------------------------
   // Logging
@@ -167,6 +183,17 @@ export const Phone: React.FC<PhoneProps> = ({
         missedCallRequestedRef.current = false;
         setPendingMissedCall(false);
         setConnectionState("disconnected");
+        stopAudio();
+        currentPlayRef.current = null;
+        setPhoneState("idle");
+        setCallId(null);
+        setIvrState("");
+        stopCallTimer();
+        // A phone that lost its line cannot ring, so take it back unless the server refused it (1008).
+        if (!unmountedRef.current && ev.code !== 1008) {
+          if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
+          reconnectTimerRef.current = setTimeout(() => { setConnectionState("connecting"); connectWs(); }, 3000);
+        }
       }
       addLog("info", `WebSocket closed (code ${ev.code})`);
     };
@@ -219,7 +246,8 @@ export const Phone: React.FC<PhoneProps> = ({
       };
       addLog("info", `Recording for ${msg.record_s} seconds: say the crop name`);
       recorder.start();
-      setTimeout(() => recorder.stop(), (msg.record_s ?? 3) * 1000);
+      setRecording(true);
+      setTimeout(() => { setRecording(false); recorder.stop(); }, (msg.record_s ?? 3) * 1000);
     } catch {
       addLog("info", "No microphone: nothing recorded");
       if (current()) sendWs({ t: "timeout", call_id: msg.call_id, seq: ++seqRef.current });
@@ -230,6 +258,7 @@ export const Phone: React.FC<PhoneProps> = ({
       stopAudio();
       currentPlayRef.current = msg;
       setIvrState(msg.state);
+      setTyped("");
 
       const context = audioContextRef.current;
       if (!context || context.state !== "running") {
@@ -246,7 +275,12 @@ export const Phone: React.FC<PhoneProps> = ({
 
           const source = context.createBufferSource();
           source.buffer = buffer;
-          source.connect(context.destination);
+          const analyser = analyserRef.current ?? context.createAnalyser();
+          analyser.fftSize = 64;
+          analyser.smoothingTimeConstant = 0.72;
+          if (!analyserRef.current) analyser.connect(context.destination);
+          analyserRef.current = analyser;
+          source.connect(analyser);
           audioSourceRef.current = source;
           source.onended = () => {
             if (audioSourceRef.current === source) audioSourceRef.current = null;
@@ -304,6 +338,7 @@ export const Phone: React.FC<PhoneProps> = ({
         missedCallRequestedRef.current = false;
         pendingMissedCallRef.current = false;
         setPendingMissedCall(false);
+        setNotice(null);
         setPhoneState("ringing");
         setCallId(msg.call_id as string);
 
@@ -320,11 +355,13 @@ export const Phone: React.FC<PhoneProps> = ({
         setIvrState("");
         stopCallTimer();
 
-      } else {
-        // Unknown / extended message type — log it, never crash.
-        // "info" with reason=DUPLICATE|RATE_LIMITED|BUSY|BUDGET arrives here.
-        // Already logged by ws.onmessage; nothing else to do.
+      } else if (t === "info") {
+        // The server will not call back: free the call button and say why.
+        missedCallRequestedRef.current = false;
+        setPendingMissedCall(false);
+        setNotice(REFUSED[String(msg.reason)] ?? "The call was not answered. Try again.");
       }
+      // Any other type is only logged (ws.onmessage already did).
     },
     [playAudio, stopAudio] // eslint-disable-line
   );
@@ -353,6 +390,7 @@ export const Phone: React.FC<PhoneProps> = ({
     if (missedCallRequestedRef.current) return;
     missedCallRequestedRef.current = true;
     setPendingMissedCall(true);
+    setNotice(null);
     if (wsRef.current?.readyState === WebSocket.OPEN) {
       sendWs({ t: "missed_call" });
       return;
@@ -364,10 +402,11 @@ export const Phone: React.FC<PhoneProps> = ({
 
   const handleAnswer = useCallback(() => {
     if (!callId) return;
+    if (!audioContextRef.current) void enableSound();       // answering is a click, so the browser allows sound now
     sendWs({ t: "answer", call_id: callId });
     setPhoneState("in_call");
     startCallTimer();
-  }, [callId, sendWs, startCallTimer]);
+  }, [callId, sendWs, startCallTimer, enableSound]);
 
   const handleHangup = useCallback(() => {
     if (!callId) return;
@@ -389,9 +428,11 @@ export const Phone: React.FC<PhoneProps> = ({
     currentPlayRef.current = null;
     addLog("info", "🔴 DROP CALL — closing socket without hangup");
     if (wsRef.current) {
-      wsRef.current.close();
+      const ws = wsRef.current;
       wsRef.current = null;
+      ws.close();
     }
+    setConnectionState("connecting");
     setPhoneState("idle");
     setCallId(null);
     setIvrState("");
@@ -420,6 +461,7 @@ export const Phone: React.FC<PhoneProps> = ({
       }
 
       playDtmf(key);
+      setTyped((prev) => (prev + key).slice(-8));
       if (currentPlayRef.current?.record_s) currentPlayRef.current = null;     // a key ends the recording step
 
       const seq1 = ++seqRef.current;
@@ -451,16 +493,19 @@ export const Phone: React.FC<PhoneProps> = ({
     else if (phoneState === "ringing") {
       missedCallRequestedRef.current = false;
       setPendingMissedCall(false);
+      if (callId) sendWs({ t: "hangup", call_id: callId });   // or the server keeps the line busy and ignores the next call
       setPhoneState("idle");
       setCallId(null);
     }
-  }, [phoneState, handleHangup]);
+  }, [phoneState, handleHangup, callId, sendWs]);
 
   // ---------------------------------------------------------------------------
   // Cleanup on unmount
   // ---------------------------------------------------------------------------
   useEffect(() => {
+    unmountedRef.current = false;
     return () => {
+      unmountedRef.current = true;
       stopAudio();
       stopCallTimer();
       if (reconnectTimerRef.current) clearTimeout(reconnectTimerRef.current);
@@ -468,6 +513,8 @@ export const Phone: React.FC<PhoneProps> = ({
       if (audioContextRef.current && audioContextRef.current.state !== "closed") {
         void audioContextRef.current.close();
       }
+      audioContextRef.current = null;
+      analyserRef.current = null;
     };
   }, []); // eslint-disable-line
 
@@ -479,136 +526,116 @@ export const Phone: React.FC<PhoneProps> = ({
   }, [phone]); // eslint-disable-line
 
   // ---------------------------------------------------------------------------
+  // Motion: the voice moves the bars, the pointer tilts the phone
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    if (phoneState !== "in_call") return;
+    let frame = 0;
+    const levels = new Uint8Array(32);
+    const draw = () => {
+      frame = requestAnimationFrame(draw);
+      const bars = waveRef.current?.children;
+      if (!bars || motionOff()) return;
+      const analyser = analyserRef.current;
+      if (analyser && audioSourceRef.current) analyser.getByteFrequencyData(levels);
+      else levels.fill(0);
+      const mid = (bars.length - 1) / 2;
+      for (let i = 0; i < bars.length; i++) {
+        const level = levels[1 + Math.round(Math.abs(i - mid))] / 255;      // loudest in the middle
+        (bars[i] as HTMLElement).style.transform = `scaleY(${(0.1 + level * 0.9).toFixed(3)})`;
+      }
+    };
+    draw();
+    return () => cancelAnimationFrame(frame);
+  }, [phoneState]);
+
+  const tilt = (e: React.PointerEvent) => {
+    const el = tiltRef.current;
+    if (!el || e.pointerType !== "mouse" || motionOff()) return;
+    const box = el.getBoundingClientRect();
+    el.style.setProperty("--ry", `${((e.clientX - box.left) / box.width - 0.5) * 9}deg`);
+    el.style.setProperty("--rx", `${(0.5 - (e.clientY - box.top) / box.height) * 6}deg`);
+  };
+  const untilt = () => {
+    tiltRef.current?.style.removeProperty("--rx");
+    tiltRef.current?.style.removeProperty("--ry");
+  };
+
+  // ---------------------------------------------------------------------------
   // Derived UI values
   // ---------------------------------------------------------------------------
+  const asking = ivrState.replace(/_/g, " ").toLowerCase();
   const statusText =
-    phoneState === "idle"
-      ? "Idle"
-      : phoneState === "ringing"
-      ? "⚡ Ringing…"
-      : `📞 In Call${ivrState ? ` · ${ivrState}` : ""}`;
-
-  const statusColor =
-    phoneState === "idle"
-      ? "text-gray-400"
-      : phoneState === "ringing"
-      ? "text-yellow-400 animate-pulse"
-      : "text-green-400";
-
-  const callTimerText =
-    phoneState === "in_call"
-      ? `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`
-      : "";
+    phoneState === "ringing"
+      ? "Incoming call"
+      : phoneState === "in_call"
+      ? "In call"
+      : pendingMissedCall
+      ? "Calling…"
+      : "Ready to call";
+  const callTimerText = `${String(Math.floor(callSeconds / 60)).padStart(2, "0")}:${String(callSeconds % 60).padStart(2, "0")}`;
+  const lineText =
+    connectionState === "connected" ? "Connected" : connectionState === "connecting" ? "Connecting…" : "Disconnected, reconnecting…";
 
   // ---------------------------------------------------------------------------
   // Render
   // ---------------------------------------------------------------------------
   return (
-    <div className="flex flex-col bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-72 overflow-hidden">
-      {/* Phone header */}
-      <div className="bg-gray-800 px-4 py-3 border-b border-gray-700">
-        <p className="text-xs text-gray-400 truncate">{phone}</p>
-        <p className="text-sm font-semibold text-white truncate">{label}</p>
-      </div>
+    <div className={`handset ${tone} ${phoneState}`} onPointerMove={tilt} onPointerLeave={untilt}>
+      <i className="wave-ring" /><i className="wave-ring" /><i className="wave-ring" />
+      <div className="tilt" ref={tiltRef}>
+        <div className="shell">
+          <i className="earpiece" />
 
-      {/* Screen */}
-      <div className="bg-black px-4 py-3 min-h-[72px] flex flex-col justify-center">
-        <p className={`mb-1 text-[10px] ${connectionState === "connected" ? "text-emerald-400" : "text-amber-400"}`}>
-          {connectionState === "connected" ? "Connected" : connectionState === "connecting" ? "Connecting to simulator…" : "Disconnected — click the call button to reconnect"}
-        </p>
-        <p className={`text-sm font-mono font-semibold ${statusColor}`}>{statusText}</p>
-        {callTimerText && (
-          <p className="text-xs text-gray-500 font-mono mt-1">{callTimerText}</p>
-        )}
-        {phoneState === "idle" && (
-          <button
-            className="mt-2 w-full py-2 text-sm bg-green-700 hover:bg-green-600 text-white rounded-lg transition-colors"
-            onClick={handleMissedCall}
-            disabled={pendingMissedCall}
-          >
-            {pendingMissedCall ? "Calling…" : "📲 Give Missed Call"}
-          </button>
-        )}
-        {phoneState === "ringing" && (
-          <button
-            className="mt-2 w-full py-2 text-sm bg-green-500 hover:bg-green-400 text-white rounded-lg animate-pulse transition-colors"
-            onClick={handleAnswer}
-          >
-            ✅ Answer
-          </button>
-        )}
-      </div>
+          <div className="screen">
+            <div className="line"><small className={`net ${connectionState}`}>{lineText}</small>
+              {phoneState === "in_call" && <small className="clock">{callTimerText}</small>}</div>
+            <h2>{label}</h2>
+            <small>{phone}</small>
 
-      <div className="border-t border-gray-800 bg-gray-900 px-4 py-2">
-        <button
-          type="button"
-          onClick={() => void enableSound()}
-          className="w-full rounded-lg border border-cyan-700 bg-cyan-950/50 py-2 text-xs font-semibold text-cyan-200 hover:bg-cyan-900/60"
-        >
-          {soundEnabled ? "Sound enabled — replay prompt" : "Enable sound"}
-        </button>
-        {audioError && <p className="mt-2 text-xs text-rose-300" role="alert">{audioError}</p>}
-        {soundEnabled && currentPlayRef.current && (
-          <button
-            type="button"
-            onClick={() => {
-              const prompt = currentPlayRef.current;
-              if (prompt) playAudio(prompt);
-            }}
-            className="mt-2 w-full rounded-lg border border-gray-700 py-1.5 text-xs text-gray-200 hover:bg-gray-800"
-          >
-            Replay {currentPlayRef.current.state} prompt
-          </button>
-        )}
-      </div>
-
-      {/* Keypad */}
-      <div className="flex justify-center py-4 bg-gray-900">
-        <Keypad
-          onKey={handleKey}
-          onGreen={handleGreen}
-          onRed={handleRed}
-          disabled={phoneState === "idle"}
-        />
-      </div>
-
-      {/* Drop Call button (always visible for testing) */}
-      {phoneState === "in_call" && (
-        <div className="px-4 pb-2">
-          <button
-            className="w-full py-1.5 text-xs bg-red-800 hover:bg-red-700 text-red-200 rounded-lg border border-red-700 transition-colors"
-            onClick={handleDropCall}
-          >
-            ☠️ Drop Call (no hangup)
-          </button>
-        </div>
-      )}
-
-      {/* Message log */}
-      <div
-        ref={logRef}
-        className="border-t border-gray-700 bg-gray-950 h-40 overflow-y-auto font-mono text-[10px] p-2 space-y-0.5"
-      >
-        {log.length === 0 && (
-          <p className="text-gray-600 italic">No messages yet.</p>
-        )}
-        {log.map((entry) => (
-          <div
-            key={entry.id}
-            className={
-              entry.direction === "sent"
-                ? "text-cyan-400"
-                : entry.direction === "received"
-                ? "text-yellow-300"
-                : "text-gray-500 italic"
-            }
-          >
-            <span className="text-gray-600">{entry.time} </span>
-            {entry.direction === "sent" && "→ "}
-            {entry.direction === "received" && "← "}
-            {entry.json}
+            <div className="live" key={phoneState} aria-live="polite">
+              <b>{statusText}</b>
+              {phoneState === "in_call" && (
+                <>
+                  <div className="bars" ref={waveRef} aria-hidden="true">{Array.from({ length: 21 }, (_, i) => <i key={i} />)}</div>
+                  <div className="typed">
+                    {recording ? <em className="rec">Recording: say the crop name</em>
+                      : typed ? typed.split("").map((d, i) => <span key={`${typed.length}-${i}`}>{d}</span>)
+                      : <em>{asking || "connecting"}</em>}
+                  </div>
+                </>
+              )}
+              {phoneState === "idle" && (
+                <button className="primary" onClick={handleMissedCall} disabled={pendingMissedCall}>
+                  <Handset /> {pendingMissedCall ? "Calling…" : "Give Missed Call"}
+                </button>
+              )}
+              {phoneState === "ringing" && <button className="primary answer" onClick={handleAnswer}><Handset /> Answer</button>}
+            </div>
+            {(notice || audioError) && <p className="alert" role="alert">{notice ?? audioError}</p>}
           </div>
-        ))}
+
+          <button type="button" className="sound" onClick={() => void enableSound()}>
+            {soundEnabled ? "Sound enabled — replay prompt" : "Enable sound"}
+          </button>
+
+          <Keypad onKey={handleKey} onGreen={handleGreen} onRed={handleRed} state={phoneState} />
+        </div>
+      </div>
+
+      <div className="under">
+        <button className="pill drop" onClick={handleDropCall} disabled={phoneState !== "in_call"}>Drop Call (no hangup)</button>
+        <details>
+          <summary>Call log</summary>
+          <div ref={logRef} className="log">
+            {log.length === 0 && <p>No messages yet.</p>}
+            {log.map((entry) => (
+              <div key={entry.id} className={entry.direction}>
+                <span>{entry.time}</span> {entry.direction === "sent" ? "→ " : entry.direction === "received" ? "← " : ""}{entry.json}
+              </div>
+            ))}
+          </div>
+        </details>
       </div>
     </div>
   );

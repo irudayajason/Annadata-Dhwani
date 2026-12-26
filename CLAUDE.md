@@ -65,7 +65,8 @@ or rejected by each farmer on a phone call. The platform never holds money.
   free and keyless, cached 24 h), own cost against FPO-verified local drivers (`services/transport.py`, `api/logistics.py`).
   `transport.js` and `transport.css` exist twice (`frontend/public/v2/`, `android/buyer-android/assets/`) and must stay
   identical: `tests/test_frontend_mirror.py`. Seeded drivers are samples (`is_sample`): never call their numbers.
-- **Roles / screens:** `/sim`, `/buyer`, `/register`, `/agent` (PWA), `/fpo`, `/admin`, `/ops`, `/warehouse`, `/lender`.
+- **Screens:** the v2 dashboard (`/v2/`, all roles) and the phone simulator (`/sim`, React, styled by `/v2/style.css` +
+  `frontend/src/sim.css`). Every other address redirects to `/v2/`; the old React screens in `frontend/src/routes/` are retired.
 
 ## Stack
 

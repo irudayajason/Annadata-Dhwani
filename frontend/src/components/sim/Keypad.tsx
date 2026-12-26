@@ -1,124 +1,50 @@
 /**
- * Keypad.tsx — 3×4 DTMF keypad for the phone simulator
+ * Keypad.tsx — 3×4 DTMF keypad for the phone simulator, with green and red keys.
  *
- * Layout:
- *   1  2  3
- *   4  5  6
- *   7  8  9
- *   *  0  #
- *   [green] [red]
- *
- * Props:
- *   onKey(key)       — called on every digit / symbol keypress
- *   onGreen()        — green key pressed (depends on call state)
- *   onRed()          — red key pressed (hangup / cancel)
- *   disabled         — grey out the whole keypad
+ * Digits work only during a call. Green calls when idle and answers when ringing; red refuses a ring or hangs up.
  */
-
 import React from "react";
 
 interface KeypadProps {
   onKey: (key: string) => void;
   onGreen: () => void;
   onRed: () => void;
-  disabled?: boolean;
+  state: "idle" | "ringing" | "in_call";
 }
 
-const KEYS: (string | null)[][] = [
-  ["1", "2", "3"],
-  ["4", "5", "6"],
-  ["7", "8", "9"],
-  ["*", "0", "#"],
+const KEYS: [string, string][] = [
+  ["1", ""], ["2", "ABC"], ["3", "DEF"],
+  ["4", "GHI"], ["5", "JKL"], ["6", "MNO"],
+  ["7", "PQRS"], ["8", "TUV"], ["9", "WXYZ"],
+  ["*", ""], ["0", "+"], ["#", ""],
 ];
 
-const KEY_LABELS: Record<string, string> = {
-  "1": "1",   "2": "2 ABC", "3": "3 DEF",
-  "4": "4 GHI","5": "5 JKL", "6": "6 MNO",
-  "7": "7 PQRS","8": "8 TUV","9": "9 WXYZ",
-  "*": "✱",   "0": "0 +",   "#": "#",
-};
+export const Handset: React.FC<{ down?: boolean }> = ({ down }) => (
+  <svg className={down ? "down" : ""} width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+    strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z" />
+  </svg>
+);
 
-export const Keypad: React.FC<KeypadProps> = ({
-  onKey,
-  onGreen,
-  onRed,
-  disabled = false,
-}) => {
-  const btnBase =
-    "flex flex-col items-center justify-center rounded-full w-14 h-14 select-none " +
-    "text-sm font-semibold transition-transform active:scale-95 ";
+/** The ripple starts again on every press. */
+function press(e: React.PointerEvent<HTMLButtonElement>) {
+  const key = e.currentTarget;
+  if (key.disabled) return;
+  key.classList.remove("hit");
+  void key.offsetWidth;
+  key.classList.add("hit");
+}
 
-  const digitBtn =
-    btnBase +
-    (disabled
-      ? "bg-gray-200 text-gray-400 cursor-not-allowed"
-      : "bg-gray-700 text-white hover:bg-gray-600 cursor-pointer shadow");
-
-  return (
-    <div className={`flex flex-col items-center gap-2 ${disabled ? "opacity-60" : ""}`}>
-      {/* Digit rows */}
-      {KEYS.map((row, ri) => (
-        <div key={ri} className="flex gap-3">
-          {row.map((key) =>
-            key === null ? (
-              <div key="empty" className="w-14 h-14" />
-            ) : (
-              <button
-                key={key}
-                className={digitBtn}
-                disabled={disabled}
-                onClick={() => !disabled && onKey(key)}
-                aria-label={`Key ${key}`}
-              >
-                <span className="text-base leading-none">{key}</span>
-                {KEY_LABELS[key] !== key && (
-                  <span className="text-[9px] mt-0.5 opacity-70 leading-none">
-                    {KEY_LABELS[key].replace(key, "").trim()}
-                  </span>
-                )}
-              </button>
-            )
-          )}
-        </div>
-      ))}
-
-      {/* Green / Red action keys */}
-      <div className="flex gap-3 mt-1">
-        {/* Green — call / answer */}
-        <button
-          className={
-            btnBase +
-            (disabled
-              ? "bg-gray-300 text-gray-400 cursor-not-allowed"
-              : "bg-green-500 text-white hover:bg-green-400 cursor-pointer shadow-lg shadow-green-800/30")
-          }
-          disabled={disabled}
-          onClick={() => !disabled && onGreen()}
-          aria-label="Green key"
-        >
-          <span className="text-xl">📞</span>
-        </button>
-
-        {/* Empty middle space */}
-        <div className="w-14 h-14" />
-
-        {/* Red — hangup */}
-        <button
-          className={
-            btnBase +
-            (disabled
-              ? "bg-gray-300 text-gray-400 cursor-not-allowed"
-              : "bg-red-500 text-white hover:bg-red-400 cursor-pointer shadow-lg shadow-red-800/30")
-          }
-          disabled={disabled}
-          onClick={() => !disabled && onRed()}
-          aria-label="Red key (hang up)"
-        >
-          <span className="text-xl">📵</span>
-        </button>
-      </div>
-    </div>
-  );
-};
+export const Keypad: React.FC<KeypadProps> = ({ onKey, onGreen, onRed, state }) => (
+  <div className="keypad">
+    <button className="call" disabled={state === "in_call"} onClick={onGreen} aria-label="Green key"><Handset /></button>
+    <button className="end" disabled={state === "idle"} onClick={onRed} aria-label="Red key (hang up)"><Handset down /></button>
+    {KEYS.map(([key, letters]) => (
+      <button key={key} className="digit" disabled={state !== "in_call"} onPointerDown={press} onClick={() => onKey(key)} aria-label={`Key ${key}`}>
+        <b>{key}</b>{letters && <small>{letters}</small>}
+      </button>
+    ))}
+  </div>
+);
 
 export default Keypad;
