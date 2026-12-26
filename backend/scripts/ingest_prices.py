@@ -131,6 +131,15 @@ def _load_fixture(
     return []
 
 
+def _same_crop(record: dict, agmark_name: str) -> bool:
+    """The API's commodity filter matches any shared word: "Ragi (Finger Millet)" also returns
+    "Ladies Finger". Compare the names before the first bracket: "Paddy(Common)" is still paddy, and
+    "Red gram/Arhar/Tur(whole)" is arhar."""
+    def names(name: str) -> set[str]:
+        return {" ".join(n.lower().split()) for n in name.split("(")[0].split("/")}
+    return bool(names(str(record.get("commodity") or "")) & (names(agmark_name) - {""}))
+
+
 async def _fetch_api(
     client: httpx.AsyncClient,
     api_key: str,
@@ -152,7 +161,7 @@ async def _fetch_api(
             resp.raise_for_status()
             data = resp.json()
             recs = data.get("records", [])
-            return recs if isinstance(recs, list) else []
+            return [r for r in recs if _same_crop(r, agmark_name)] if isinstance(recs, list) else []
         except Exception as exc:
             logger.warning(
                 "Attempt %d for %s / %s: %s",
@@ -197,7 +206,8 @@ async def ingest_prices(
     # 2. Fetch raw data per (state, commodity)
     call_cache: dict[tuple[str, str], list[dict]] = {}
 
-    async with httpx.AsyncClient() as client:
+    # data.gov.in never answers the default python-httpx User-Agent (the request just times out)
+    async with httpx.AsyncClient(headers={"User-Agent": "mandi-price-fetcher/1.0"}) as client:
         for crop in crops:
             for d in districts:
                 key = (d["agmark_state"], crop["agmark_name"])

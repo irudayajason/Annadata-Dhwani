@@ -260,3 +260,22 @@ async def test_month_old_records_are_not_passed_off_as_this_weeks_price(monkeypa
     fixtures_dir = str(Path(__file__).resolve().parents[2] / "contracts" / "fixtures")
     results = await ingest_prices(pool=MockPool(), rds=None, fixtures_dir=fixtures_dir)
     assert results and "STATE_7D" not in {r["basis"] for r in results}      # no month-old state price
+
+
+async def test_live_fetch_names_its_client_and_drops_other_crops():
+    """data.gov.in ignores python-httpx's default agent and returns other crops that share a word."""
+    import httpx
+    from scripts import ingest_prices
+
+    def reply(request):
+        return httpx.Response(200, json={"records": [{"commodity": "Ladies Finger", "modal_price": 1300},
+                                                     {"commodity": "Ragi(Finger Millet)", "modal_price": 3900}]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(reply)) as client:
+        recs = await ingest_prices._fetch_api(client, "k", "Karnataka", "Ragi (Finger Millet)")
+    assert [r["modal_price"] for r in recs] == [3900]
+    assert ingest_prices._same_crop({"commodity": "Paddy(Common)"}, "Paddy(Dhan)(Common)")
+    assert not ingest_prices._same_crop({"commodity": "Green Chilli"}, "Green Gram (Moong)(Whole)")
+    tur = "Arhar (Tur/Red Gram)(Whole)"
+    assert ingest_prices._same_crop({"commodity": "Red gram/Arhar/Tur(whole)"}, tur)
+    assert not ingest_prices._same_crop({"commodity": "Red gram split/Arhar dal/Tur dal"}, tur)
