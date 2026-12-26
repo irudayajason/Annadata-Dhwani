@@ -36,6 +36,9 @@ function screen(html,detail=false){
  main.style.animation='none';void main.offsetWidth;main.style.animation=''
  scrollTo(0,0)
 }
+// One-tap evaluation sign-in: the same public accounts as "Sign-in credentials" on the website. The server still checks them.
+const LIVE='https://api-production-56541bca.up.railway.app',EVAL_PASSWORD='Annadata@2026'
+const QUICK=[['buyer1@demo.test','Mysuru Grain Traders'],['buyer2@demo.test','Second buyer, to outbid the first']]
 function login(register=false,email=''){
  Transport.reset();session++;token='';buyer=db=selected=draft=null;query='';filters={};view='all';mapMode=false;tab=demandMode=0
  document.body.className='login';nav.innerHTML=''
@@ -47,7 +50,7 @@ function login(register=false,email=''){
  <details id="connection" ${localStorage.buyerServer?'':'open'}><summary>Team server</summary><input aria-label="Team server" name="host" placeholder="https://your-server.in" value="${esc(localStorage.buyerServer)}"><small>Use your team’s trusted HTTPS address.</small></details>
  ${register?note('Your account must be approved before you can bid.'):''}
  ${submit(register?'Request approval':'Sign in '+icon('arrow-right'))}</form>
- ${register?'':btn('demo','Try the demo','link')}</article>
+ ${register?'':'<div class="quick"><h3>Quick sign-in</h3>'+QUICK.map(([mail,who])=>row('quick:'+mail,mail,who,icon('arrow-right'))).join('')+'</div>'+btn('demo','Try the demo','link')}</article>
  ${btn(register?'login':'register',register?'Back to sign in':'Register as a buyer','link')}`)
 }
 async function start(form,register=false){
@@ -339,6 +342,7 @@ async function action(key,id,extra){
  case 'login':return login()
  case 'register':return login(true)
  case 'demo':return start()
+ case 'quick':return start({host:LIVE,email:id,password:EVAL_PASSWORD})
  case 'profile':return profile()
  case 'reset':if(confirm('Replace demo data and reset your local buyer preferences?')){
  db=seed();preferences={};savePrefs();saveDemo();filters={};query='';view='all';mapMode=false;demandMode=0;home(0)

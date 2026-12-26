@@ -73,6 +73,8 @@ nav .active,.segment .active{color:white}
 .login .link{margin:0 auto}
 .login article{padding:25px 23px 12px}
 .login h1{margin-bottom:18px}
+.quick{border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
+.quick h3{margin:0;font-size:14px}
 nav{z-index:10}
 #toast{z-index:15;pointer-events:none}
 .title h1{margin:0}

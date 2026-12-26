@@ -33,6 +33,8 @@ function screen(html,sub=false){
  main.style.animation='none';void main.offsetWidth;main.style.animation=''
  window.scrollTo(0,0)
 }
+// One-tap evaluation sign-in: the same public account as "Sign-in credentials" on the website. The server still checks it.
+const LIVE='https://api-production-56541bca.up.railway.app',QUICK={phone:'+919800000101',pin:'2468'}
 function login(){
  session++;agent=token=data=current=capture=null;queue=[];tab=mode=0;yard=''
  nav.innerHTML=''
@@ -42,6 +44,7 @@ function login(){
  <label>Agent PIN<input name="pin" type="password" inputmode="numeric" autocomplete="current-password" placeholder="Enter your PIN" required></label>
  <details id="connection" ${localStorage.agentServer?'':'open'}><summary>Team server</summary><input aria-label="Team server" name="host" type="url" placeholder="https://your-server.in" value="${e(localStorage.agentServer)}"><small>Use the HTTPS address from your FPO.</small></details>
  ${submit('Sign in '+icon('arrow-right'))}</form>
+ <div class="quick"><h3>Quick sign-in</h3>${button('quick','<span class="copy"><strong>FPO field agent</strong><small>'+QUICK.phone+'</small></span>'+icon('arrow-right'),'row')}</div>
  ${button('demo','Try the demo','link')}</article>`)
 }
 async function start(form){
@@ -254,6 +257,7 @@ async function help(action,body={}){
 async function act(action,id){
  switch(action){
  case 'demo':return start()
+ case 'quick':return start({host:LIVE,...QUICK})
  case 'logout':return login()
  case 'profile':return profile()
  case 'reset':if(confirm('Replace demo records with the original examples?')){data=seed();await disk('demo',data);yard='';home()}return

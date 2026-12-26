@@ -1,6 +1,6 @@
 let buyer,token='',server='',demo=false,db,preferences={},serial=0,session=0
 const pending=new Map()
-const errors={BAD_CREDENTIALS:'Check your email and password.',LOCKED:'Too many attempts. Try again later.',BID_TOO_LOW:'A higher bid has arrived. Refresh this cluster.',CLUSTER_NOT_BIDDING:'This auction has closed.',ALREADY_WATCHING:'This crop is already on your watchlist.',EMAIL_TAKEN:'This email is already registered.',HAS_STRIKES:'Contact the platform about your account before posting.'}
+const errors={BAD_CREDENTIALS:'Check your email and password.',LOCKED:'This account is locked after 5 wrong passwords. Try again in 15 minutes.',BID_TOO_LOW:'A higher bid has arrived. Refresh this cluster.',CLUSTER_NOT_BIDDING:'This auction has closed.',ALREADY_WATCHING:'This crop is already on your watchlist.',EMAIL_TAKEN:'This email is already registered.',HAS_STRIKES:'Contact the platform about your account before posting.'}
 function reply(id,status,text){
  const req=pending.get(id)
  pending.delete(id)

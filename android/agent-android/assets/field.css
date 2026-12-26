@@ -82,3 +82,5 @@ video,img{max-height:45vh;background:#30261f;object-fit:contain}
 .hero img.art{background:none;border-radius:0;margin:0}
 .hero{overflow:visible}.hero .art{bottom:0;right:0;border-radius:0 0 24px 0}
 .yardhero{padding:0;margin:14px 0;border-radius:24px;position:relative;isolation:isolate;background:#654d3e}.inside{padding:24px}
+.quick{border-top:1px solid var(--line);margin-top:14px;padding-top:16px}
+.quick h3{margin:0;font-size:14px}

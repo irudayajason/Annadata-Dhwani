@@ -21,6 +21,7 @@ await p.evaluate(()=>{
  reply(id,responses[key]?200:404,JSON.stringify(responses[key]))
  }}
 })
+await p.locator('#connection').evaluate(d=>{d.open=true})
 await p.fill('[name=host]','https://example.org')
 await p.fill('[name=phone]','9800000000')
 await p.fill('[name=pin]','0000')

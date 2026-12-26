@@ -9,7 +9,7 @@ function reply(id,status,raw){
  if(call.session!==session)return call.reject(Error('Session changed'))
  if(status>=200&&status<300&&body!=null)return call.resolve(body)
  const message=status===0?'Server unreachable. Check your connection and server address.':
- status===401?'Check your phone and PIN or sign in again.':String(body?.error||'Request failed ('+status+')').replaceAll('_',' ')
+ status===401?'Check your phone and PIN or sign in again.':body?.error==='LOCKED'?'This account is locked after 5 wrong PINs. Try again in 15 minutes.':String(body?.error||'Request failed ('+status+')').replaceAll('_',' ')
  call.reject(Object.assign(Error(message),{status}))
 }
 function api(path,body){
