@@ -279,3 +279,23 @@ async def test_live_fetch_names_its_client_and_drops_other_crops():
     tur = "Arhar (Tur/Red Gram)(Whole)"
     assert ingest_prices._same_crop({"commodity": "Red gram/Arhar/Tur(whole)"}, tur)
     assert not ingest_prices._same_crop({"commodity": "Red gram split/Arhar dal/Tur dal"}, tur)
+
+
+async def test_the_api_key_is_never_logged(monkeypatch, caplog):
+    import logging
+
+    import httpx
+    import app.main  # noqa: F401  (sets up logging as the server does)
+    from scripts import ingest_prices
+
+    async def no_wait(_):
+        pass
+
+    monkeypatch.setattr(ingest_prices.asyncio, "sleep", no_wait)
+    caplog.set_level(logging.INFO)
+    for status in (200, 403):
+        transport = httpx.MockTransport(lambda request, status=status: httpx.Response(status, json={"records": []}))
+        async with httpx.AsyncClient(transport=transport) as client:
+            await ingest_prices._fetch_api(client, "SECRETKEY", "Karnataka", "Maize")
+    assert "HTTPStatusError 403" in caplog.text
+    assert "SECRETKEY" not in caplog.text

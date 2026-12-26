@@ -45,6 +45,7 @@ def setup_logging(as_json: bool) -> None:
     h.addFilter(_AddRequestId())
     h.setFormatter(JsonFormatter() if as_json else logging.Formatter("%(asctime)s %(name)s %(levelname)s [%(request_id)s] %(message)s"))
     logging.basicConfig(level=logging.INFO, handlers=[h])
+    logging.getLogger("httpx").setLevel(logging.WARNING)   # at INFO it logs full URLs, including the data.gov.in key
 
 
 def clean_path(path: str) -> str:

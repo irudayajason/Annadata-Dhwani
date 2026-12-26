@@ -168,7 +168,8 @@ async def _fetch_api(
                 attempt + 1,
                 agmark_state,
                 agmark_name,
-                exc,
+                # never the message: an HTTP error's text contains the URL, and so the API key
+                f"{type(exc).__name__} {getattr(getattr(exc, 'response', None), 'status_code', '')}".strip(),
             )
             if attempt < 2:
                 await asyncio.sleep(backoffs[attempt])
