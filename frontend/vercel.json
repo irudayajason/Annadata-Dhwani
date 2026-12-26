@@ -2,6 +2,7 @@
   "redirects": [
     { "source": "/", "destination": "/v2/", "permanent": false },
     { "source": "/v2", "destination": "/v2/", "permanent": false },
+    { "source": "/sim/", "destination": "/sim", "permanent": false },
     {
       "source": "/((?!v2/|sim$|sim/|assets/|sw\\.js|workbox-|registerSW\\.js|manifest\\.webmanifest|favicon|icon-).+)",
       "destination": "/v2/",
