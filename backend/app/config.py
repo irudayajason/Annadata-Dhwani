@@ -42,7 +42,7 @@ class Settings:
     call_cap_s: int = int(os.getenv("CALL_CAP_S", "240"))
     session_ttl_s: int = 1800
     audio_dir: Path = ROOT / "audio"
-    media_dir: Path = ROOT / "media"
+    media_dir: Path = Path(os.getenv("MEDIA_DIR") or ROOT / "media")   # inspection photos: must be on a volume to outlive a deploy
     auction_s: int = int(os.getenv("AUCTION_S", "180" if os.getenv("DEMO_MODE", "1") == "1" else "86400"))
     confirm_s: int = int(os.getenv("CONFIRM_S", "180" if os.getenv("DEMO_MODE", "1") == "1" else "7200"))
     sim_incoming_ring_s: float = float(os.getenv("SIM_INCOMING_RING_S", "30"))

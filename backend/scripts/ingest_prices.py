@@ -51,6 +51,13 @@ API_URL = (
     "https://api.data.gov.in/resource/"
     "9ef84268-d588-465a-a308-a864a43d0070"
 )
+# The feed above holds one day of arrivals only, so a district with no arrivals today is missing from it.
+# This one keeps every past day, by district, usually up to the day before yesterday.
+HISTORY_URL = (
+    "https://api.data.gov.in/resource/"
+    "35985678-0d79-46b4-9ed6-6f13308a1d24"
+)
+HISTORY_DAYS = 90      # as far back as the advisor looks
 
 
 # ---- helpers ---------------------------------------------------------------
@@ -146,34 +153,58 @@ async def _fetch_api(
     agmark_state: str,
     agmark_name: str,
 ) -> list[dict]:
-    """Fetch with 3 retries, 10 s timeout, backoff 1 / 2 / 4 s."""
-    params: dict[str, str | int] = {
+    """Today's arrivals of one crop in a state."""
+    recs = await _get_records(client, API_URL, {
         "api-key": api_key,
         "format": "json",
         "limit": 1000,
         "filters[state.keyword]": agmark_state,
         "filters[commodity]": agmark_name,
-    }
+    }, f"{agmark_state} / {agmark_name}")
+    return [r for r in recs if _same_crop(r, agmark_name)]
+
+
+async def _fetch_history(client: httpx.AsyncClient, api_key: str, agmark_state: str, district: str) -> list[dict]:
+    """The newest dated prices of every crop in one district, with the same field names as the daily feed."""
+    recs = await _get_records(client, HISTORY_URL, {
+        "api-key": api_key,
+        "format": "json",
+        "limit": 1000,
+        "sort[Arrival_Date]": "desc",
+        "filters[State]": agmark_state,
+        "filters[District]": district,
+    }, f"{agmark_state} / {district} history")
+    oldest = today_ist() - timedelta(days=HISTORY_DAYS)
+    out = []
+    for r in ({k.lower(): v for k, v in rec.items()} for rec in recs):
+        try:
+            if _parse_date(str(r["arrival_date"])) >= oldest:
+                out.append(r)
+        except (KeyError, ValueError):
+            continue
+    return out
+
+
+async def _get_records(client: httpx.AsyncClient, url: str, params: dict[str, str | int], what: str) -> list[dict]:
+    """Fetch with 3 retries, 10 s timeout, backoff 1 / 2 / 4 s."""
     backoffs = (1, 2, 4)
     for attempt in range(3):
         try:
-            resp = await client.get(API_URL, params=params, timeout=10.0)
+            resp = await client.get(url, params=params, timeout=10.0)
             resp.raise_for_status()
-            data = resp.json()
-            recs = data.get("records", [])
-            return [r for r in recs if _same_crop(r, agmark_name)] if isinstance(recs, list) else []
+            recs = resp.json().get("records", [])
+            return recs if isinstance(recs, list) else []
         except Exception as exc:
             logger.warning(
-                "Attempt %d for %s / %s: %s",
+                "Attempt %d for %s: %s",
                 attempt + 1,
-                agmark_state,
-                agmark_name,
+                what,
                 # never the message: an HTTP error's text contains the URL, and so the API key
                 f"{type(exc).__name__} {getattr(getattr(exc, 'response', None), 'status_code', '')}".strip(),
             )
             if attempt < 2:
                 await asyncio.sleep(backoffs[attempt])
-    logger.error("All retries exhausted for %s / %s", agmark_state, agmark_name)
+    logger.error("All retries exhausted for %s", what)
     return []
 
 
@@ -241,6 +272,14 @@ async def ingest_prices(
                             d["agmark_state"],
                             crop["agmark_name"],
                         )
+
+        if api_key and not fixtures_dir:
+            for d in districts:
+                history = await _fetch_history(client, api_key, d["agmark_state"], d["name"])
+                for crop in crops:
+                    call_cache[(d["agmark_state"], crop["agmark_name"])].extend(
+                        r for r in history if _same_crop(r, crop["agmark_name"])
+                    )
 
     # 3. Process per district × crop
     results: list[dict[str, Any]] = []

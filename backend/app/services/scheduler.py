@@ -7,6 +7,7 @@ Several server processes can run this loop: a slot is claimed with one UPDATE, s
 """
 import asyncio
 import logging
+import os
 import time
 from datetime import datetime, timedelta
 
@@ -51,8 +52,23 @@ async def run_price_slot(pool, now_ist: datetime | None = None, live: bool = Tru
     return ran
 
 
+async def catch_up(pool) -> bool:
+    """At start-up: fetch at once when the stored prices are stale, instead of waiting for the next slot."""
+    if not os.getenv("DATA_GOV_KEY"):
+        return False
+    age = await pool.fetchval("SELECT current_date - max(price_date) FROM mandi_prices")
+    if age is not None and age <= STALE_DAYS:
+        return False
+    log.info("prices are stale at start-up: %s floors written", await pricing.refresh(pool, cache.redis))
+    return True
+
+
 async def run() -> None:
     last_urgency = 0.0
+    try:
+        await catch_up(db.pool)
+    except Exception:
+        log.exception("price catch-up failed")
     while True:
         try:
             await run_price_slot(db.pool)

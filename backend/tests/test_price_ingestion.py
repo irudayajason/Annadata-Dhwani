@@ -299,3 +299,54 @@ async def test_the_api_key_is_never_logged(monkeypatch, caplog):
             await ingest_prices._fetch_api(client, "SECRETKEY", "Karnataka", "Maize")
     assert "HTTPStatusError 403" in caplog.text
     assert "SECRETKEY" not in caplog.text
+
+
+async def test_live_prices_come_from_the_dated_history_when_todays_feed_has_none(monkeypatch):
+    """The daily feed lists only what arrived today. Mandya's ragi price of two days ago is in the other feed."""
+    import httpx
+    import ingest_prices as mod
+    monkeypatch.setattr(mod, "today_ist", lambda: date(2026, 12, 26))
+    asked = []
+
+    def reply(request):
+        if str(request.url).startswith(mod.API_URL):
+            return httpx.Response(200, json={"records": []})
+        district = request.url.params["filters[District]"]
+        asked.append(district)
+        row = {"District": district, "Commodity": "Ragi(Finger Millet)", "Market": district + " APMC", "Min_Price": 3100, "Max_Price": 3600}
+        return httpx.Response(200, json={"records": [{**row, "Arrival_Date": "24/12/2026", "Modal_Price": 3350},
+                                                     {**row, "Arrival_Date": "09/09/2025", "Modal_Price": 100},
+                                                     {**row, "Arrival_Date": "24/12/2026", "Modal_Price": 23000, "Commodity": "Coconut"}]})
+
+    real = httpx.AsyncClient
+    monkeypatch.setattr(mod.httpx, "AsyncClient", lambda **kw: real(transport=httpx.MockTransport(reply), **kw))
+    pool = MockPool()
+    results = await ingest_prices(pool=pool, rds=None, api_key="k")
+    ragi = next(r for r in results if r["district_code"] == "KA-MANDYA" and r["crop_code"] == "ragi")
+    assert (ragi["basis"], ragi["modal_price"], ragi["price_date"]) == ("DISTRICT_FRESH", 3350, "2026-12-24")
+    assert "Mandya" in asked
+
+
+async def test_stale_prices_are_fetched_at_start_up(monkeypatch):
+    from app.services import scheduler
+
+    class Pool:
+        age = 10
+
+        async def fetchval(self, _):
+            return self.age
+
+    calls = []
+
+    async def refresh(*_):
+        calls.append(1)
+        return 5
+
+    monkeypatch.setattr(scheduler.pricing, "refresh", refresh)
+    monkeypatch.delenv("DATA_GOV_KEY", raising=False)
+    assert not await scheduler.catch_up(Pool())
+    monkeypatch.setenv("DATA_GOV_KEY", "k")
+    assert await scheduler.catch_up(Pool())
+    Pool.age = 2
+    assert not await scheduler.catch_up(Pool())
+    assert len(calls) == 1
