@@ -33,6 +33,12 @@ async def _become_ready(conn, cluster_id) -> bool:
     return bool(n)
 
 
+async def _back_to_open(conn, cluster_id=None) -> set:
+    """READY -> OPEN when lots have left and the total is under READY_QTL again: this cluster, or every such cluster."""
+    return {r["id"] for r in await conn.fetch("""UPDATE clusters SET status = 'OPEN', version = version + 1, updated_at = now()
+        WHERE status = 'READY' AND total_qtl < $1 AND ($2::uuid IS NULL OR id = $2) RETURNING id""", READY_QTL, cluster_id)}
+
+
 async def lock_key(conn, collection_point_id, crop: str) -> None:
     await conn.execute("SELECT pg_advisory_xact_lock(hashtextextended($1, 0))", f"{collection_point_id}:{crop}")
 
@@ -139,8 +145,10 @@ async def expire_listings(pool) -> dict:
             seq = await helper.flag_ticket(conn, str(r["id"]), "NOT_CONFIRMED_IN_48H")
             if seq:
                 seqs.append(seq)
-        for cid in {r["cluster_id"] for r in rows} | {r["cluster_id"] for r in rows2}:
+        changed = {r["cluster_id"] for r in rows} | {r["cluster_id"] for r in rows2}
+        for cid in changed:
             await recompute_cluster(conn, cid)
+        for cid in changed | await _back_to_open(conn):
             seqs.append(await events.emit(conn, "cluster.updated", await views.cluster_view(conn, cid)))
     await events.publish(seqs)
     return {"expired": n_active, "expired_unconfirmed": n_pending}
@@ -210,8 +218,7 @@ async def withdraw_listing(pool, farmer_id, listing_id) -> str:
                               WHERE listing_id = $1::uuid AND status IN ('BOOKED','DEPOSITED')""", listing_id)
         await conn.execute("UPDATE listings SET status = 'WITHDRAWN' WHERE id = $1::uuid", listing_id)
         await recompute_cluster(conn, c["id"])
-        await conn.execute("""UPDATE clusters SET status = 'OPEN', version = version + 1 WHERE id = $1 AND status = 'READY' AND total_qtl < $2""",
-                           c["id"], READY_QTL)
+        await _back_to_open(conn, c["id"])
         seqs.append(await events.emit(conn, "cluster.updated", await views.cluster_view(conn, c["id"])))
     await events.publish(seqs)
     return "WITHDRAWN"

@@ -308,6 +308,36 @@ def test_listings_expire_and_the_farmer_can_list_again(world):
         assert client.portal.call(db.pool.fetchval, "SELECT count(*) FROM listings WHERE farmer_id = $1::uuid AND status = 'ACTIVE'", f0) == 1
 
 
+def test_a_pool_whose_lots_expire_is_no_longer_ready_or_on_the_market(world):
+    from fastapi.testclient import TestClient
+    from app.main import app
+    with TestClient(app) as client:
+        t = new_trade(client)                                   # 5 lots of 5 qtl
+        listed = lambda: t.cid in [c["id"] for c in client.get("/api/clusters", headers=hdr(t.tb)).json()["clusters"]]
+        state = lambda: (t.v("SELECT status FROM clusters WHERE id = $1::uuid", t.cid),
+                         float(t.v("SELECT total_qtl FROM clusters WHERE id = $1::uuid", t.cid)))
+        expire = "UPDATE listings SET expires_at = now() - interval '1 hour' WHERE id IN (SELECT id FROM listings WHERE cluster_id = $1::uuid AND status = 'ACTIVE' LIMIT $2)"
+        assert state() == ("READY", 25) and listed()
+        t.q(expire, t.cid, 1)
+        client.portal.call(clustering.expire_listings, db.pool)
+        assert state() == ("READY", 20) and listed()            # still enough
+        t.q(expire, t.cid, 1)
+        client.portal.call(clustering.expire_listings, db.pool)
+        assert state() == ("OPEN", 15) and listed()             # collecting again
+        t.q(expire, t.cid, 5)
+        client.portal.call(clustering.expire_listings, db.pool)
+        assert state() == ("OPEN", 0) and not listed()          # nothing left to buy
+        # a pool left READY by the old code is put right by the next pass
+        t.q("UPDATE clusters SET status = 'READY' WHERE id = $1::uuid", t.cid)
+        assert not listed()
+        client.portal.call(clustering.expire_listings, db.pool)
+        assert state() == ("OPEN", 0)
+        # and a new lot brings the same pool back
+        p, f = asyncio.run(setup_farmers(1))[0]
+        client.portal.call(clustering.commit_listing, db.pool, session(p, f, 20, 3000))
+        assert state() == ("READY", 20) and listed()
+
+
 def test_a_lot_in_an_auction_does_not_expire_under_the_buyers(world):
     from fastapi.testclient import TestClient
     from app.main import app

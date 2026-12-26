@@ -52,9 +52,11 @@ async def cluster_view(conn, cluster_id, buyer_id=None) -> dict | None:
 
 
 async def cluster_list(conn, statuses=None, crop=None, buyer_id=None, fpo_id=None) -> list[dict]:
+    """A pool every lot has left (OPEN or READY with no listings) is not shown: there is nothing in it to verify or buy."""
     rows = await conn.fetch(CLUSTER_SQL + """ WHERE ($1::text[] IS NULL OR c.status = ANY($1))
                                               AND ($2::text IS NULL OR c.crop_code = $2)
-                                              AND ($3::uuid IS NULL OR cp.fpo_id = $3) ORDER BY c.code""",
+                                              AND ($3::uuid IS NULL OR cp.fpo_id = $3)
+                                              AND NOT (c.listing_count = 0 AND c.status IN ('OPEN','READY')) ORDER BY c.code""",
                             statuses, crop, fpo_id)
     return [shape(r, buyer_id) for r in rows]
 

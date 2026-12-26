@@ -68,6 +68,7 @@ async def clusters(collection_point_id: str | None = None, who: dict = Depends(r
     try:
         rows = await db.pool.fetch(f"""SELECT {_CLUSTER_COLS} FROM clusters c JOIN collection_points cp ON cp.id = c.collection_point_id
             WHERE cp.fpo_id = $1 AND ($2::uuid IS NULL OR c.collection_point_id = $2::uuid)
+              AND NOT (c.listing_count = 0 AND c.status IN ('OPEN','READY'))
             ORDER BY CASE c.status WHEN 'READY' THEN 0 WHEN 'OPEN' THEN 1 WHEN 'BIDDING' THEN 2 ELSE 3 END, c.code DESC""",
                                    fpo, collection_point_id)
     except Exception:

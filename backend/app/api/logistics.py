@@ -271,7 +271,7 @@ async def distances(who: dict = Depends(require("buyer"))):
     """Road km from the warehouse to every lot on the market, and the drivers already chosen, for the lot cards."""
     chosen, s = await transport.for_buyer(who["sub"]), await _settings(who["sub"])
     out = {"distances": {}, "selections": chosen}
-    lots = await db.pool.fetch(_LOT + "WHERE c.status IN ('OPEN','READY','BIDDING','CONFIRMING','DEAL') ORDER BY c.code LIMIT 200")
+    lots = await db.pool.fetch(_LOT + "WHERE c.status IN ('OPEN','READY','BIDDING','CONFIRMING','DEAL') AND c.listing_count > 0 ORDER BY c.code LIMIT 200")
     deals = {str(r["cluster_id"]): r for r in await db.pool.fetch(
         "SELECT cluster_id, qty_qtl, price_per_qtl FROM deals WHERE buyer_id = $1::uuid AND status <> 'CANCELLED'", who["sub"])}
     for r in lots:
