@@ -177,6 +177,15 @@ demo or simulator mode only).
 | `GET /api/fpo/settlements` | fpo_manager | Each deal with each farmer's share by weighed quantity. Shares can be paid once the lots are weighed (PICKED_UP). |
 | `POST /api/fpo/settlements/{deal_id}/lots/{listing_id}/paid` | fpo_manager | mark paid |
 | `GET /api/fpo/settlements/{deal_id}/export.csv` | fpo_manager | The list for the bank: name, village, phone, weight, amount, and whether already paid. |
+| `GET /api/buyers/me/warehouse` · `PUT` | buyer | Warehouse place, own cost per km and default trip type. `GET`/`POST /api/buyer/logistics` is the same (the Buyer app cannot send PUT). |
+| `GET /api/buyers/{buyer_id}/warehouse` | buyer (own), admin | The same record by id. |
+| `GET /api/geo/search?q=` | buyer, fpo_manager | Places in India: built-in list first, then Photon, then Nominatim. Cached 24 h. |
+| `GET /api/geo/reverse?lat=&lng=` | buyer, fpo_manager | The address at a map pin. |
+| `GET /api/drivers` | buyer, fpo_manager | Local drivers; filters `district`, `min_capacity_qtl`, `available_only`. |
+| `POST /api/drivers` · `PATCH /api/drivers/{id}` | fpo_manager, admin | Add a driver; change rate, loader fee, availability or verification. |
+| `POST /api/logistics/transport-quote` | buyer | `cluster_id` or `lot_id`, optional `trip_type`, optional `warehouse_lat`/`warehouse_lng`. Road km (OSRM), own cost, landed cost, drivers cheapest first. `distance_source` is `osrm_road`, or `estimated_road_fallback` when no router answers. |
+| `GET /api/logistics/distances` | buyer | Road km to every lot on the market and the drivers already chosen. |
+| `POST /api/lots/{lot_id}/select-driver` | buyer | Locks in a driver at the current price. Nobody is called. Shown on the buyer's bids and deals, and to the FPO once there is a deal. |
 | `GET /api/watches` | buyer | watches |
 | `POST /api/watches` | buyer | watch |
 | `POST /api/watches/{wid}/remove` | buyer | unwatch |

@@ -11,7 +11,7 @@ const KINDS=['admin','fpo','warehouse','buyer']
 // The server still checks every sign-in; these are demo accounts on the evaluation server only.
 const EVAL_PASSWORD='Annadata@2026'
 const CREDS=[['admin','admin@demo.test','Platform administrator'],['fpo','manager@demo.test','Keregodu Farmer Producer Company'],['warehouse','warehouse@demo.test','Test warehouse'],['buyer','buyer1@demo.test','Mysuru Grain Traders'],['buyer','buyer2@demo.test','Second buyer, to outbid the first']]
-const token={get(){try{return localStorage.getItem('token')}catch{return null}},set(t){try{t?localStorage.setItem('token',t):localStorage.removeItem('token')}catch{}}}
+const token={get(){try{return localStorage.getItem('token')}catch{return null}},set(t){if(!t)Transport.reset();try{t?localStorage.setItem('token',t):localStorage.removeItem('token')}catch{}}}
 class Problem extends Error{constructor(status,body){super(body?.message||body?.error||('HTTP '+status));this.status=status;this.body=body}}
 async function call(method,path,body,headers={}){
  const t=token.get()
@@ -102,7 +102,7 @@ async function loadFpo(d){
  d.Listings=(lots?.listings||[]).map(listingRow)
  d.Clusters=(stock.stock||[]).map(s=>({name:s.crop,place:s.point,status:pretty(s.stage),qty:s.qty,Lots:s.lots}))
  d.Demand=(demand?.requirements||[]).map(needRow)
- d.Deals=(settle.deals||[]).map(x=>({...dealRow({...x,crop_name:x.crop}),Buyer:'Wholesale buyer'}))
+ d.Deals=(settle.deals||[]).map(x=>({...dealRow({...x,crop_name:x.crop}),Buyer:'Wholesale buyer',Transport:x.transport?`${x.transport.name} · ${x.transport.vehicle_type} · ${money(x.transport.total_cost)}${x.transport.includes_loaders?' · loaders included':''}`:'Not chosen yet'}))
  d.Settlements=(settle.deals||[]).flatMap(x=>(x.lots||[]).map(l=>({name:l.farmer,place:l.village,status:l.paid_at?'Paid':x.payable?'Due':'Awaiting pickup',Deal:'D-'+short(x.id),Crop:x.crop,Weight:l.actual_qtl!=null?l.actual_qtl+' qtl':'—',Amount:l.amount!=null?money(l.amount):'—',Reference:l.reference||'—',_deal:x.id,_lot:l.listing_id})))
  if(clusters)d.market=clusters.clusters.filter(c=>['OPEN','READY','BIDDING','CONFIRMING'].includes(c.status)).map(marketLot)
 }
@@ -117,14 +117,15 @@ function marketLot(c){
 }
 async function loadBuyer(d){
  const [clusters,bids,deals,mine,open,watches,options]=await Promise.all([get('/api/clusters'),get('/api/bids/mine'),get('/api/deals/mine'),get('/api/requirements/mine'),quiet(get('/api/requirements')),quiet(get('/api/watches')),quiet(get('/api/requirements/options'))])
- d.logistics=await quiet(get('/api/buyer/logistics'))
+ d.logistics=await quiet(get('/api/buyers/me/warehouse'))
+ Transport.load()
  d.options=options||{crops:[],districts:[]}
  for(const c of d.options.crops)cropNames[c.code]=c.name
  const code={};for(const c of clusters.clusters)code[c.id]=c
  d.market=clusters.clusters.filter(c=>['OPEN','READY','BIDDING','CONFIRMING'].includes(c.status)).map(marketLot)
  await Promise.all(d.market.map(async m=>{const x=await quiet(get('/api/clusters/'+m._id));if(x){m.lots=x.lots.map(l=>({weight:l.qty_qtl,ask:l.ask_price}));m.ref=x.price_ref;m.msp=x.msp}}))
- d.offers=bids.bids.map(b=>{const c=code[b.cluster_id]||{};return {id:'C-'+(c.code??'?'),name:c.crop_name||'—',place:c.collection_point?.name||'—',price:b.price_per_qtl,qty:b.min_qty_qtl,status:pretty(b.status)}})
- d.Deals=deals.deals.map(x=>dealRow(x,x.collection_point))
+ d.offers=bids.bids.map(b=>{const c=code[b.cluster_id]||{};return {id:'C-'+(c.code??'?'),name:c.crop_name||'—',place:c.collection_point?.name||'—',price:b.price_per_qtl,qty:b.min_qty_qtl,status:pretty(b.status),_cid:b.cluster_id}})
+ d.Deals=deals.deals.map(x=>({...dealRow(x,x.collection_point),_cid:x.cluster_id}))
  d.needs=mine.requirements.map(r=>({id:r.code,name:r.crop_name,place:(r.district_names||[]).join(', ')||'Anywhere',qty:r.qty_qtl,price:r.price_per_qtl,due:r.need_by,grade:r.min_grade,note:r.note||'',status:pretty(r.status),_id:r.id}))
  d.Demand=(open?.requirements||[]).filter(r=>!r.mine).map(needRow)
  d.watches=(watches?.watches||[]).map(w=>({name:w.crop_name,region:w.district||w.state||'Anywhere',_id:w.id}))

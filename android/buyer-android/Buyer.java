@@ -26,10 +26,15 @@ public class Buyer extends Activity {
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
-        s.setGeolocationEnabled(false);
+        s.setGeolocationEnabled(true);          // only for "Use My Current Location"; Android asks the user
         web.addJavascriptInterface(new Network(),"Device");
         web.setWebViewClient(new WebViewClient(){
-            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){return true;}
+            @Override public boolean shouldOverrideUrlLoading(WebView w,WebResourceRequest r){
+                android.net.Uri u=r.getUrl();        // the only link that leaves the app: a route in Google Maps
+                if(r.hasGesture()&&"https".equals(u.getScheme())&&"www.google.com".equals(u.getHost())&&"/maps/dir/".equals(u.getPath()))
+                    try{startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,u));}catch(android.content.ActivityNotFoundException ignored){}
+                return true;
+            }
             @Override public WebResourceResponse shouldInterceptRequest(WebView w,WebResourceRequest r){
                 if("tiles.openfreemap.org".equals(r.getUrl().getHost()) && "https".equals(r.getUrl().getScheme()))return null;
                 String name=r.getUrl().getLastPathSegment();
@@ -44,6 +49,12 @@ public class Buyer extends Activity {
             }
         });
         web.setWebChromeClient(new WebChromeClient(){
+            @Override public void onGeolocationPermissionsShowPrompt(String origin,GeolocationPermissions.Callback answer){
+                if(!HOME.startsWith(origin)){answer.invoke(origin,false,false);return;}
+                if(hasLocation()){answer.invoke(origin,true,false);return;}
+                locationOrigin=origin;locationAnswer=answer;
+                requestPermissions(new String[]{android.Manifest.permission.ACCESS_COARSE_LOCATION,android.Manifest.permission.ACCESS_FINE_LOCATION},1);
+            }
             @Override public boolean onJsConfirm(WebView view,String url,String text,JsResult result){
                 android.app.AlertDialog dialog=new android.app.AlertDialog.Builder(Buyer.this)
                     .setTitle("Dhwani Buyer").setMessage(text)
@@ -61,6 +72,14 @@ public class Buyer extends Activity {
             }
         });
         web.loadUrl(HOME+"index.html");
+    }
+    String locationOrigin;
+    GeolocationPermissions.Callback locationAnswer;
+    boolean hasLocation(){return checkSelfPermission(android.Manifest.permission.ACCESS_COARSE_LOCATION)==android.content.pm.PackageManager.PERMISSION_GRANTED;}
+    @Override public void onRequestPermissionsResult(int code,String[] names,int[] results){
+        super.onRequestPermissionsResult(code,names,results);
+        if(locationAnswer!=null)locationAnswer.invoke(locationOrigin,hasLocation(),false);
+        locationAnswer=null;
     }
     @Override public void onBackPressed(){
         web.evaluateJavascript("window.back ? back() : false",result->{if(!"true".equals(result))moveTaskToBack(true);});

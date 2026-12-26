@@ -72,6 +72,17 @@ in total. If a callback does not come, wait 5 minutes and try again.
    team phone that is registered as a farmer gets a real call. Press **1** to accept. The deal appears in **Trading › Deals** (admin), **My deals** (buyer) and
    **Reports › Settlements** (FPO).
 
+## 3b. Buyer transport: road distance and local drivers
+
+1. Sign in as `buyer1@demo.test` in the Buyer app (or on the web). Tap the warehouse button at the top, choose
+   **Yeshwanthpur, Bengaluru**, keep ₹28/km, **Save Warehouse & Rate**.
+2. Open the web as the same buyer: the warehouse button shows the same place and rate, and each lot shows its road km.
+3. On a Mandya lot press **Check Distance & Transport**: road km and time, the route on the map, your own cost, and
+   drivers with what each one saves. Switch **Round trip**: kilometres double.
+4. **Select This Driver**: the lot card shows the driver, the locked price and the total landed cost, in both places.
+   The seeded drivers are samples: do not call their numbers.
+5. "Estimated road distance" means the free route service did not answer; the real distance returns within a minute.
+
 ## 4. Every dashboard page, by role
 
 Open each page and check that it shows rows from the server (not an empty table), and try one action.

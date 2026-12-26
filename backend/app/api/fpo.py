@@ -17,7 +17,7 @@ from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, Response
 
 from .. import cache, db
-from ..services import audit, limits, requirements, roster
+from ..services import audit, limits, requirements, roster, transport
 from ..services.phones import mask
 from . import admin as adm
 from .auth import ApiError, make_token, require
@@ -290,11 +290,13 @@ async def _lots(fpo: str, deal: str | None):
 async def settlements(m: dict = Depends(manager)):
     """Each deal with each farmer's share by weighed quantity. Shares can be paid once the lots are weighed (PICKED_UP)."""
     deals: dict[str, dict] = {}
+    drivers = await transport.for_fpo_deals(m["fpo"])
     for r in await _lots(m["fpo"], None):
         d = deals.setdefault(r["deal_id"], {"id": r["deal_id"], "cluster_code": r["cluster_code"], "crop": r["crop"],
                                             "status": r["status"], "price_per_qtl": float(r["price_per_qtl"]),
                                             "qty_qtl": float(r["deal_qtl"]), "gross_value": float(r["gross_value"]),
-                                            "payment_ref": r["payment_ref"], "payable": r["status"] == "PICKED_UP", "lots": []})
+                                            "payment_ref": r["payment_ref"], "payable": r["status"] == "PICKED_UP",
+                                            "transport": drivers.get(r["deal_id"]), "lots": []})
         d["lots"].append({"listing_id": r["listing_id"], "farmer": r["farmer"], "village": r["village"], "phone": mask(r["phone"]),
                           "actual_qtl": None if r["actual_qtl"] is None else float(r["actual_qtl"]),
                           "amount": None if r["amount"] is None else float(r["amount"]),

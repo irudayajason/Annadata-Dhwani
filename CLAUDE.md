@@ -61,6 +61,10 @@ or rejected by each farmer on a phone call. The platform never holds money.
   keypad, pickup with weighing, ledger, strikes for no-shows, disputes. Platform fee 1.5 % of gross.
 - **PS 6.1:** sell-or-hold advisor (market timing), shelf-life urgency that shortens bidding (perishability),
   Store & Borrow warehouse-receipt loans (storage-pledge credit), buyer requirements board with standing bids (demand).
+- **Buyer freight:** warehouse set on a map, real road distance (`services/geo_service.py`: Photon, Nominatim, OSRM, all
+  free and keyless, cached 24 h), own cost against FPO-verified local drivers (`services/transport.py`, `api/logistics.py`).
+  `transport.js` and `transport.css` exist twice (`frontend/public/v2/`, `android/buyer-android/assets/`) and must stay
+  identical: `tests/test_frontend_mirror.py`. Seeded drivers are samples (`is_sample`): never call their numbers.
 - **Roles / screens:** `/sim`, `/buyer`, `/register`, `/agent` (PWA), `/fpo`, `/admin`, `/ops`, `/warehouse`, `/lender`.
 
 ## Stack
@@ -83,7 +87,7 @@ backend/app/
 backend/scripts/   migrate, seed_demo, ingest_prices, prewarm_audio, e2e, load_test, ...
 backend/tests/     pytest suite (there is no top-level tests/)
 backend/prompts.yaml   text of every voice prompt
-db/migrations/     001..017 SQL, applied in order at start-up; db/002_reference.sql seeds reference data
+db/migrations/     001..019 SQL, applied in order at start-up; db/002_reference.sql seeds reference data
 frontend/src/      routes/ (one per screen), components/, lib/
 audio/{kn,hi,en}/  <clip>.wav + .sha; audio/mix/ is generated
 contracts/         clip ids, JSON fixtures (offline mandi price samples), states.md

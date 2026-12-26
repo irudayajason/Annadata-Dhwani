@@ -11,7 +11,7 @@ function reply(id,status,text){
  if(status>=200&&status<300&&body!=null)return req.resolve(body)
  if(status===401&&token){login();return req.reject(Error('Please sign in again.'))}
  const reason=Object.values(body?.fields||{})[0]||body?.message||errors[body?.error]||body?.error?.replaceAll('_',' ')
- req.reject(Error(reason||(status?'Unexpected server response ('+status+').':req.write?'Response lost. Refresh your records before retrying.':'Cannot reach the server. Check the address and connection.')))
+ req.reject(Object.assign(Error(reason||(status?'Unexpected server response ('+status+').':req.write?'Response lost. Refresh your records before retrying.':'Cannot reach the server. Check the address and connection.')),{code:body?.error}))
 }
 function api(path,body,key=''){
  return new Promise((resolve,reject)=>{
@@ -66,6 +66,7 @@ async function refresh(){
  }
  const [market,bids,deals,options,mine,open,watches]=await Promise.all(['clusters?status=OPEN,READY,BIDDING,CONFIRMING,DEAL','bids/mine','deals/mine','requirements/options','requirements/mine','requirements','watches'].map(path=>api(path)))
  db={clusters:market.clusters,bids:bids.bids,deals:deals.deals,...options,mine:mine.requirements,open:open.requirements.filter(r=>!r.mine),watches:watches.watches}
+ Transport.load()
 }
 async function commit(path,body,local,success,target=tab,key=''){
  if(demo){local();saveDemo()}

@@ -8,12 +8,7 @@ function remaining(c){
  let n=Math.ceil((c.close-Date.now())/60000)
  return c.status!=='Bidding'?c.status:n<=0?'Closed':Math.floor(n/60)+'h '+n%60+'m left'
 }
-function km(c){
- const yard=myYard()
- if(!yard||c.lat==null)return ''
- let distance=L.latLng(c.lat,c.lon).distanceTo(yard)/1000
- return ' · ~'+Math.round(distance)+' km straight-line'
-}
+const km=c=>role===3?Transport.road(c._id):''
 function watched(c){return db.watches.some(w=>w.name===c.name&&(w.region==='Anywhere'||w.region===c.district))}
 function available(){
  return db.market.filter(c=>[c.name,c.place,c.district,c.id].join(' ').toLowerCase().includes(filters.q||'')&&(!filters.grade||c.grade===filters.grade)&&(!filters.qty||c.qty>=filters.qty)&&(!filters.only||watched(c))&&(!filters.open||remaining(c).includes('left')))
@@ -36,7 +31,7 @@ function showLots(){
  if(marketMap){marketMap.remove();marketMap=null}
  $('#lots').innerHTML=`<div class="line count"><small>${all.length} clusters · ${sum(all,'qty')} qtl</small>${btn('reset','Clear filters','link')}</div>`+(mapView?'<div id="geo"></div>':'')+all.map(x=>btn('lot:'+x.id,`
  <span><b>${x.name}</b> ${x.grade?'Grade '+x.grade:''}<small>${x.place} · ${x.qty} qtl${km(x)}</small></span>
- <span><b>${money(x.best||x.ask)}<small>/qtl</small></b><small>${remaining(x)}</small></span>`,x===c?'offer chosen':'offer')).join('')
+ <span><b>${money(x.best||x.ask)}<small>/qtl</small></b><small>${remaining(x)}</small></span>`,x===c?'offer chosen':'offer')+transportButton(x._id)).join('')
  if(mapView)drawMarketMap(all)
  inspectLot(c)
 }
@@ -92,7 +87,7 @@ function inspectLot(c){
  const avg=c.wavg||(c.qty?sum(c.lots.map(l=>({total:l.ask*l.weight})),'total')/c.qty:0)
  panel.innerHTML=`<div class="lothead">${landscape(Math.max(0,crops.indexOf(c.name))%4)}<small>${c.id} · ${c.district}, Karnataka</small><h2>${c.name}</h2><div>${icon('map-pin',16)} ${c.place}${km(c)}</div></div>
  <div class="sheet"><div class="facts"><div><small>Available</small>${c.qty} qtl</div><div><small>FPO grade</small>${c.grade||'Pending'}</div><div><small>Best bid / qtl</small>${c.best?money(c.best):'—'}</div><div><small>Auction</small>${remaining(c)}</div></div>
- ${role===3||role===0?transportButton(c._id):''}
+ ${transportButton(c._id)}
  ${active&&role===3?`<form id="bid"><h2>${leading?'Raise your bid':'Place a bid'}</h2><div class="bidrow"><label>Price per quintal (₹)<input name="price" type="number" min="${min}" value="${min}" required></label><label>Minimum quantity (qtl)<input name="qty" type="number" min="0.5" step="0.5" max="${c.qty}" value="${c.lots.filter(l=>l.ask<=min).reduce((n,l)=>n+l.weight,0)}" required></label><button class="primary">Review bid ${icon('arrow-right',16)}</button></div><p id="coverage"></p></form>`:'<p>'+(active?'Sign in as a wholesale buyer to bid.':c.status==='Confirming'?'Farmers are confirming the winning bid by phone.':c.grade?'Bidding has closed.':'Bidding opens after the FPO verifies this cluster.')+'</p>'}
  <details><summary>Farmer lots <small>${c.lots.length||'—'} lots · from ${money(c.ask)}/qtl</small></summary><table><thead><tr><th>Lot</th><th>Quantity</th><th>Ask per qtl</th></tr></thead><tbody>${c.lots.map((l,i)=>`<tr><td>${i+1}</td><td>${l.weight} qtl</td><td>${money(l.ask)}</td></tr>`).join('')}</tbody></table></details>
  <details><summary>Price references <small>Weighted ask ${money(+avg.toFixed(2))}/qtl</small></summary>${c.ref?`<p>Local market · ${money(+c.ref.modal_price)}/qtl · ${esc(c.ref.price_date||'')}. The weighted ask uses the quantity of each farmer’s lot.</p><p>Fair farm-gate price ${money(+c.ref.afpp)}${c.msp?' · MSP '+money(+c.msp):''} per qtl</p>`:'<p>The weighted ask uses the quantity of each farmer’s lot.</p>'}</details>
@@ -121,7 +116,7 @@ function buyerRecords(){
  const mine=db.Deals
  const list=tab==='My bids'?db.offers:tab==='My deals'?mine:db.needs
  const empty=tab==='My bids'?'Your bids will appear here once you place one.':'You have no '+tab.toLowerCase()+' yet.'
- return `<section class="book">${list.map((r,i)=>btn((tab==='My bids'?'lot:'+r.id:tab==='My deals'?'purchase:'+db.Deals.indexOf(r):'need:'+i),`<span>${esc(r.name)} · ${esc(r.place)}<small>${esc(r.id)} · ${r.qty} qtl${r.due?' · by '+r.due:''}</small></span><span>${money(r.price)}/qtl<small>${esc(r.status)}</small></span>${icon('chevron-right')}`,'task')).join('')||'<p>'+empty+'</p>'+btn('go:Marketplace:Market','Browse crops','pill')}
+ return `<section class="book">${list.map((r,i)=>btn((tab==='My bids'?'lot:'+r.id:tab==='My deals'?'purchase:'+db.Deals.indexOf(r):'need:'+i),`<span>${esc(r.name)} · ${esc(r.place)}<small>${esc(r.id)} · ${r.qty} qtl${r.due?' · by '+r.due:''}</small>${r._cid?Transport.lock(r._cid):''}</span><span>${money(r.price)}/qtl<small>${esc(r.status)}</small></span>${icon('chevron-right')}`,'task')).join('')||'<p>'+empty+'</p>'+btn('go:Marketplace:Market','Browse crops','pill')}
  ${tab==='Requirements'?'<h2>Other buyer demand</h2>'+db.Demand.filter(r=>r.status==='Open'&&!db.needs.some(n=>n.id===r.id)).map(r=>'<p>'+esc(r.name)+' · '+esc(r.place)+' · '+esc(r.Quantity)+' · '+esc(r.Price)+'</p>').join(''):''}</section>`
 }
 function marketForm(title,inputs,submit,callback){
@@ -134,7 +129,7 @@ function handleMarket(action,k,i){
  const select=(name,label,a,v)=>`<label>${label}<select name="${name}">${options(a,v)}</select></label>`
  switch(action){
  case 'terms':pop('Terms of use','<p>This is an evaluation server: trades have no financial effect. The platform never holds money. In a trade, farmers individually accept the price. Buyers pay the FPO directly and arrange collection. Contact the FPO for quality or weight disputes.</p>');break
- case 'privacy':pop('Privacy','<p>Records are stored on the Annadata Dhwani server. Farmer phone numbers are masked on every screen and never sent to third parties. Use sample information only. Opening the map may load map data from OpenFreeMap.</p>');break
+ case 'privacy':pop('Privacy','<p>Records are stored on the Annadata Dhwani server. Farmer phone numbers are masked on every screen and never sent to third parties. Use sample information only. Opening the map may load map data from OpenFreeMap. Places a buyer searches for, and the warehouse and collection point of a road quote, are sent to free OpenStreetMap services (Photon, Nominatim, OSRM) without any name or account.</p>');break
  case 'register':registerBuyer();break
  case 'lot':
  selectedLot=k

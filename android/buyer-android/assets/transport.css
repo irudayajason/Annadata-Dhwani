@@ -1,0 +1,56 @@
+/* Shared by the web dashboard and the Buyer app: keep both copies identical */
+.tp{font-size:15px;line-height:1.45}
+.tp p{margin:8px 0;font-size:15px;line-height:1.45}
+.tp small{display:block;font-size:13px;color:#716b5f;margin-top:3px}
+.tp h3{font:650 17px Figtree,sans-serif;margin:22px 0 8px}
+.tp-field{display:block;margin:14px 0 6px;font-size:14px;font-weight:650}
+.tp-field input{display:block;width:100%;min-height:46px;margin-top:6px;padding:0 14px;border-radius:14px;border:1px solid #dedacf;background:#fffefa;font-size:16px;font-weight:500}
+.tp-hits:not(:empty){border:1px solid #e4dfd4;border-radius:14px;overflow:hidden;margin:6px 0}
+.tp-hits button{display:block;width:100%;text-align:left;padding:10px 14px;border-radius:0;border-bottom:1px solid #eeeadd;min-height:48px;white-space:normal}
+.tp-hits button:last-child{border:0}
+.tp-hits p{padding:4px 14px}
+.tp-chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.tp-chips button,.tp-here,.tp-change{min-height:40px;padding:0 14px;border-radius:30px;background:#f0eedf;color:#654d3e;font-weight:650;font-size:14px}
+.tp-here{display:inline-flex;align-items:center;gap:8px}
+.tp-map{height:220px;border-radius:18px;overflow:hidden;isolation:isolate;margin:12px 0;background:#ebead7}
+.tp-map svg{transition:none}
+.tp-pick{height:270px;cursor:crosshair}
+.tp-map .leaflet-tooltip{border:0;border-radius:8px;padding:3px 8px;font:650 12px Figtree,sans-serif;color:#654d3e}
+.tp-pin i{position:absolute;left:3px;top:2px;width:24px;height:24px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#654d3e;border:3px solid #fffefa;box-shadow:0 3px 8px #392e2666}
+.tp-address{min-height:44px}
+.tp-toggle{display:flex;gap:4px;background:#eeebdf;border-radius:30px;padding:4px;margin:14px 0}
+.tp-toggle label{flex:1;margin:0;display:block;position:relative;font-size:14px}
+.tp-toggle input{position:absolute;opacity:0;width:100%;height:100%;min-height:0;margin:0;cursor:pointer}
+.tp-toggle span{display:block;text-align:center;padding:10px;border-radius:30px;font-weight:650}
+.tp-toggle input:checked+span{background:#654d3e;color:#fff}
+.tp-toggle input:focus-visible+span{outline:2px solid #8d9059;outline-offset:2px}
+.tp-km{font-size:17px!important}
+.tp-km b{font:600 27px Fraunces,serif;letter-spacing:-.03em}
+.tp-links{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+.tp-links a{color:#626535;font-weight:700;padding:10px 0}
+.tp-costs{transition:opacity .2s}
+.tp-wait{opacity:.45;pointer-events:none}
+.tp article{border:1px solid #e4dfd4;border-radius:18px;padding:16px;margin:10px 0;background:#fffefa;box-shadow:none}
+.tp .tp-own{background:#f8f5e8}
+.tp-own h3{margin-top:0}
+.tp-top,.tp-row{display:flex;justify-content:space-between;gap:12px}
+.tp-top strong{font-size:20px;color:#654d3e;white-space:nowrap}
+.tp-row{padding:7px 0;border-top:1px solid #ebe7da;font-size:14px}
+.tp-row b{white-space:nowrap}
+.tp-total{font-size:16px;font-weight:650}
+.tp-tags{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}
+.tp-tags span{background:#ececd8;color:#575a2e;border-radius:20px;padding:3px 10px;font-size:12px;font-weight:700}
+.tp .tp-save{background:#dfe5c4;color:#41471c;border-radius:12px;padding:9px 12px;font-weight:750}
+.tp .tp-chosen,.tp-locked{border:2px solid #8d9059}
+.tp-locked{border-radius:18px;padding:14px 16px;margin:12px 0;background:#f3f4e4}
+.tp-done{font-weight:750;color:#575a2e}
+.tp .primary{width:100%;justify-content:center;min-height:46px;margin:10px 0 0;border-radius:28px}
+.tp-msg:empty{display:none}
+.tp-msg{color:#7a3d1d;font-weight:650}
+.tp-card{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:8px 16px 12px}
+#inspector .tp-card{padding-left:0}
+.offer>span:first-child{min-width:0}
+.tp-card button{display:inline-flex;align-items:center;gap:6px;width:auto;min-height:38px;margin:0;padding:0 14px;border-radius:30px;border:1px solid #dcd7c6;background:#fffefb;color:#654d3e;font-size:13px;font-weight:700}
+.tp-lock{color:#575a2e!important;font-weight:700}
+.tp-lock:empty{display:none}
+dialog:has(.tp){width:min(580px,94vw)}

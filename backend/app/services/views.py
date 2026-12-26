@@ -5,6 +5,7 @@ No farmer phone number or name ever leaves this module: lots are anonymous (lot 
 import json
 
 from .. import cache, db
+from . import geo_service
 
 CLUSTER_SQL = """
 SELECT c.id::text AS id, c.code, c.crop_code, cr.name_en AS crop_name, d.name AS district, d.code AS district_code, d.state,
@@ -36,6 +37,7 @@ def shape(r, buyer_id=None) -> dict:
     return {"id": r["id"], "code": r["code"], "crop_code": r["crop_code"], "crop_name": r["crop_name"],
             "district": r["district"], "district_code": r["district_code"], "state": r["state"],
             "collection_point": {"name": r["cp_name"], "lat": r["lat"], "lon": r["lon"]},
+            "origin_village": geo_service.village_of(r["cp_name"]), "origin_district": r["district"], "origin_lat": r["lat"], "origin_lng": r["lon"],
             "status": r["status"], "total_qtl": _f(r["total_qtl"]), "listing_count": r["listing_count"],
             "min_ask": _f(r["min_ask"]), "wavg_ask": _f(r["wavg_ask"]), "grade": r["grade"],
             "photo_url": r["photo_url"],

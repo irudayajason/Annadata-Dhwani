@@ -29,7 +29,7 @@ async function run(fn){
  try{await fn()}catch(err){notice(err.message)}
  finally{clearTimeout(wait);locked=false;document.body.classList.remove('loading');if(active?.tagName==='BUTTON')active.disabled=false}
 }
-function clearMap(){mapInstance?.remove();mapInstance=null}
+function clearMap(){Transport.drop();mapInstance?.remove();mapInstance=null}
 function screen(html,detail=false){
  clearMap();sub=detail;nav.hidden=detail
  main.innerHTML=(detail?'<div class="line">'+round('back','arrow-left','Back')+tag(demo?'Demo · Buyer':buyer.org_name)+'</div>':'')+html
@@ -37,7 +37,7 @@ function screen(html,detail=false){
  scrollTo(0,0)
 }
 function login(register=false,email=''){
- session++;token='';buyer=db=selected=draft=null;query='';filters={};view='all';mapMode=false;tab=demandMode=0
+ Transport.reset();session++;token='';buyer=db=selected=draft=null;query='';filters={};view='all';mapMode=false;tab=demandMode=0
  document.body.className='login';nav.innerHTML=''
  screen(brand+`<article>${landscape(2)}<div class="eyebrow">Wholesale buyer</div><h1>${register?'Register':'Sign in'}</h1>
  <form id="${register?'register':'signin'}">
@@ -103,7 +103,7 @@ function home(i=tab){
  tab=i;selected=draft=returnTo=null
  nav.style.setProperty('--pos',tab*100+'%')
  Array.from(nav.children).forEach((b,j)=>{b.classList.toggle('active',j===tab);b.setAttribute('aria-current',j===tab?'page':'false')})
- screen(`<div class="line">${brand.replace('class="brand"','class="brand small"')}<div class="start">${demo?tag('Demo'):''}${round('refresh','refresh-cw','Refresh')}${btn('profile',esc(buyer.org_name[0]),'round','Profile')}</div></div>`+[market,bids,demand,deals][tab]())
+ screen(`<div class="line">${brand.replace('class="brand"','class="brand small"')}<div class="start">${demo?tag('Demo'):round('warehouse','warehouse','Warehouse and transport')}${round('refresh','refresh-cw','Refresh')}${btn('profile',esc(buyer.org_name[0]),'round','Profile')}</div></div>`+[market,bids,demand,deals][tab]())
  if(!tab)results()
 }
 const isOpen=c=>c.status==='BIDDING'&&(!c.bidding_ends_at||Date.parse(c.bidding_ends_at)>Date.now())
@@ -121,30 +121,32 @@ setInterval(()=>{
  if($('#bid')&&!isOpen(selected))$('#bid button').disabled=true
 },10000)
 function watched(c){return db.watches.some(w=>c.crop_code===w.crop_code&&(!w.district_code||w.district_code===c.district_code)&&(!w.state||w.state===c.state))}
-// Warehouse, straight-line distance and local drivers come from the server (not available in the demo).
+// Warehouse, road distance and local drivers live in transport.js (shared with the web dashboard). They need the server,
+// so the offline demo only shows an estimate from a chosen hub.
 let logistics=null
-const HUBS=[['Bengaluru',12.9716,77.5946],['Mysuru',12.2958,76.6394],['Mandya',12.5242,76.8958],['Tumakuru',13.3379,77.1173],['Hassan',13.0033,76.1004],['Hubballi',15.3647,75.124],['Davanagere',14.4644,75.9218],['Kochi',9.9312,76.2673]]
+const TransportHost={
+ get:path=>api(path.slice(5)),post:(path,body)=>api(path.slice(5),body),
+ saveWarehouse:body=>api('buyer/logistics',body),          // the phone bridge sends GET and POST only
+ show(title,html){const prev=returnTo;screen('<h1>'+esc(title)+'</h1>'+html,true);returnTo=prev;return main},
+ notify:notice,icon,
+ saved(s,more){useWarehouse(s);if(!more){if(returnTo)back();else home()}notice('Warehouse saved')},
+}
+function useWarehouse(s){
+ logistics=s
+ preferences.yard=s?.configured?{lat:s.warehouse_lat,lng:s.warehouse_lng}:null
+}
 async function loadLogistics(){
  logistics=null
  if(demo)return
- try{logistics=await api('buyer/logistics')}catch(e){return}
- if(logistics.configured)preferences.yard={lat:logistics.warehouse_lat,lng:logistics.warehouse_lng}
-}
-async function transport(id){
- const c=selected,t=await api('clusters/'+id+'/transport'),o=t.origin,s=t.warehouse
- returnTo=()=>renderCluster(c)
- if(!s.configured)return screen('<h1>Distance &amp; transport</h1>'+note('Set your warehouse and cost per km first.')+btn('profile','Warehouse & Transport Setup','primary'),true)
- screen('<h1>~'+t.distance_km+' km straight-line</h1><p>'+esc(s.warehouse_name)+' → '+esc(o.name)+', '+esc(o.district)+'</p>'+
- line('Your own fleet · ₹'+s.own_cost_per_km+'/km',money(t.own_cost))+'<h3>FPO-verified local drivers</h3>'+
- (t.drivers.map(d=>'<section>'+line(d.name+' · '+d.vehicle_type+' · ₹'+d.rate_per_km+'/km',money(d.cost))+
- (d.trips>1?note('Needs '+d.trips+' trips for '+t.qty_qtl+' qtl; cost shown is one trip.'):d.savings>0?'<p><b>Save '+money(d.savings)+' with Local Verified Driver</b></p>':'')+
- (t.requested_driver_id===d.id?note('Selected · call '+d.phone+' to confirm'):btn('driver:'+id+':'+d.id,'Select driver'))+'</section>').join('')||note('No verified driver is listed near this lot yet.'))+
- '<small>One-way estimate for one trip. Sample drivers and rates.</small>',true)
+ try{useWarehouse(await api('buyers/me/warehouse'))}catch(e){return}
+ Transport.load(true)
 }
 function distance(c){
+ if(!demo)return Transport.road(c.id)
  if(!preferences.yard)return ''
- return ' · ~'+Math.round(L.latLng(preferences.yard).distanceTo(c.collection_point)/1000)+' km straight-line'
+ return ' · about '+Math.round(L.latLng(preferences.yard).distanceTo(c.collection_point)/1000*1.32)+' km by road (estimate)'
 }
+const transportCard=(id,from)=>demo?'':'<div class="tp-card">'+btn('transport:'+id+':'+from,icon('map-pin')+'Check Distance & Transport','')+Transport.lock(id)+'</div>'
 function market(){
  return `<div class="line title"><h1>Crop market</h1>${round('watches','bell','Crop watches')}</div>
  <div class="line search"><label class="searchbox">${icon('search')}<input id="query" type="search" aria-label="Search market" placeholder="Crop, yard or district" value="${esc(query)}"></label>
@@ -157,7 +159,7 @@ function results(){
  const items=db.clusters.filter(c=>(view==='all'||(view==='open'?isOpen(c):watched(c)))&&(!filters.grade||filters.grade===c.grade)&&(!filters.state||filters.state===c.state)&&c.total_qtl>=Number(filters.qty||0)&&[c.crop_name,c.district,c.collection_point.name,c.code].join(' ').toLowerCase().includes(query.trim().toLowerCase()))
  const listing=items.map(c=>btn('cluster:'+c.id,`<div class="line"><b>${esc(c.crop_name)} ${c.grade?tag('Grade '+c.grade):''}</b><strong>${money(c.best_bid?.price_per_qtl??c.min_ask)}<small>/qtl</small></strong></div>
  <small>${esc(c.collection_point.name)} · ${esc(c.district)}${distance(c)}</small>
- <div class="line foot"><span>${c.total_qtl} qtl · ${c.listing_count} lots</span><span data-clock="${esc(c.id)}">${remaining(c)}</span></div>`,'supply')).join('')
+ <div class="line foot"><span>${c.total_qtl} qtl · ${c.listing_count} lots</span><span data-clock="${esc(c.id)}">${remaining(c)}</span></div>`,'supply')+transportCard(c.id,'market')).join('')
  $('#results').innerHTML=`<div class="line summary"><small>${items.length} clusters · ${Number(items.reduce((n,c)=>n+c.total_qtl,0).toFixed(2))} qtl</small>${btn('resetFilters','Clear filters','text')}</div>`+
  (mapMode&&items.length?'<div id="geo"></div><small id="mapinfo">Tap a yard to choose a cluster.</small>':'')+
  (listing||note(view==='watch'?'No matching supply. Add a crop watch to follow new clusters.':'No matching clusters. Clear your filters or post a requirement.')+btn(view==='watch'?'watches':'post',view==='watch'?'Manage watches':'Post requirement'))
@@ -206,7 +208,7 @@ function renderCluster(c,values={}){
  const price=values.price||floor(c)
  const ref=c.price_ref
  screen(`<h1>${esc(c.crop_name)} · ${c.total_qtl} qtl</h1><p>C-${esc(c.code)} · ${esc(c.collection_point.name)} · ${esc(c.district)}${distance(c)}</p>
- ${demo?'':btn('transport:'+c.id,'Check Distance & Transport')}
+ ${transportCard(c.id,'cluster')}
  <div class="quote">${landscape(1)}<div class="eyebrow">${c.best_bid?.mine?'Your leading bid':c.best_bid?'Best bid':'Minimum ask'}</div><h2>${money(c.best_bid?.price_per_qtl??c.min_ask)} / qtl</h2><div>${c.grade?'Grade '+esc(c.grade)+' · ':''}<span data-clock="${esc(c.id)}">${remaining(c)}</span></div></div>
  <details><summary>FPO inspection &amp; price references</summary>
  ${line('Agent grade',c.grade||'Awaiting check')}
@@ -253,6 +255,7 @@ function bids(){
  const d=db.deals.find(d=>d.cluster_id===b.cluster_id)
  return `<section><div class="line"><b>${c?esc(c.crop_name)+' · C-'+esc(c.code):'Cluster '+esc(b.cluster_id.slice(0,8))}</b>${tag(pretty(b.status))}</div>
  <h2>${money(b.price_per_qtl)}/qtl</h2><small>Minimum ${b.min_qty_qtl} qtl${c?' · '+esc(c.collection_point.name):''}</small>
+ ${Transport.lock(b.cluster_id)}
  ${p?line('Accepted',p.accepted_qtl+' qtl')+line('Pending',p.pending_qtl+' qtl')+line('Declined',p.rejected_qtl+' qtl'):''}
  ${b.status==='DEAL'&&d?btn('deal:'+d.id,'View deal'):btn('cluster:'+b.cluster_id,b.status==='OUTBID'&&c&&isOpen(c)?'Bid again':'View cluster')}
  ${demo&&b.status==='LEADING'?btn('simulate:'+b.id,'Simulate farmer replies','link'):''}</section>`
@@ -318,6 +321,7 @@ async function deal(id){
  ${d.payment_ref?line('Payment ref.',d.payment_ref):''}${d.cancel_reason?note(d.cancel_reason):''}
  ${d.status==='CONFIRMED'?`<h3>Report payment</h3>${note(d.fpo.payee_details||'Confirm the payee with the FPO.')}
  <form id="payment"><label>${demo?'Demo reference':'External payment reference'}<input name="payment_ref" required maxlength="120" placeholder="${demo?'e.g. DEMO-218':'Enter transaction ID'}"></label><small>This only records a reference. The FPO verifies receipt.</small>${submit('Report payment')}</form>`:''}
+ ${transportCard(d.cluster_id,'deal')}
  ${pickupPlan(d)}
  <details><summary>Lot statement</summary>${line('Buyer',d.buyer)}${d.lots.map(l=>line('Lot '+l.lot_no+' · '+l.agreed_qtl+' qtl',l.weighed_qtl==null?'Not weighed':l.weighed_qtl+' qtl weighed')).join('')}</details>
  <details open><summary>Timeline</summary>${Object.entries(d.timeline).filter(([,v])=>v).map(([k,v])=>line(pretty(k),date(v))).join('')}</details>`,true)
@@ -327,10 +331,8 @@ function profile(){
  const y=preferences.yard
  screen(`<h1>Buyer profile</h1><h2>${esc(buyer.org_name)}</h2>${note(demo?'Demo · Changes stay on this device.':buyer.email+' · '+server)}
  <form id="profile"><label>Contact name<input name="name" value="${esc(preferences.name)}" maxlength="60"></label><label>Business type<select name="type">${['Wholesale buyer','Distributor','Processor','Retailer','Exporter'].map(v=>option(v,v,preferences.type)).join('')}</select></label>
- <h3>Warehouse &amp; Transport Setup</h3><p>${demo?'Demo settings stay on this phone.':'Saved to your buyer account. Distances are straight-line.'}</p>
- ${demo?'':`<label>Regional hub<select name="hub">${option('','Choose a hub')+HUBS.map((h,i)=>option(String(i),h[0])).join('')}</select></label><label>Warehouse name or town<input name="warehouse_name" maxlength="80" value="${esc(logistics?.warehouse_name)}"></label><label>Your own transport cost per km (₹)<input type="number" name="cost" min="1" max="1000" step="any" value="${logistics?.own_cost_per_km??28}"></label>`}
- <div class="pair"><label>Latitude<input type="number" name="lat" min="-90" max="90" step="any" value="${esc(y?.lat)}"></label><label>Longitude<input type="number" name="lng" min="-180" max="180" step="any" value="${esc(y?.lng)}"></label></div>
- ${submit('Save profile')}</form>${btn('watches',icon('bell')+'Crop watches')}${demo?btn('reset','Reset demo data','link'):''}${btn('login',icon('log-out')+'Sign out','link')}`,true)
+ ${demo?`<label>Warehouse hub (demo)<select name="hub">${option('','No warehouse')+Transport.HUBS.map((h,i)=>option(String(i),h[0],y&&y.lat===h[3]?String(i):'')).join('')}</select></label>`:''}
+ ${submit('Save profile')}</form>${demo?'':row('warehouse','Warehouse & Transport Setup',logistics?.configured?logistics.warehouse_name+' · ₹'+logistics.own_cost_per_km+'/km':'Set your location and cost per km')}${btn('watches',icon('bell')+'Crop watches')}${demo?btn('reset','Reset demo data','link'):''}${btn('login',icon('log-out')+'Sign out','link')}`,true)
 }
 async function action(key,id,extra){
  switch(key){
@@ -350,8 +352,12 @@ async function action(key,id,extra){
  case 'watches':return watches()
  case 'removeWatch':return commit('watches/'+id+'/remove',{},()=>db.watches=db.watches.filter(w=>w.id!==id),'Watch removed',0)
  case 'cluster':return cluster(id)
- case 'transport':return transport(id)
- case 'driver':{await api('clusters/'+id+'/driver',{driver_id:extra});return transport(id)}
+ case 'transport':{
+ const c=selected
+ returnTo=extra==='cluster'?()=>renderCluster(c):extra==='deal'?()=>run(()=>deal(c.id)):null
+ return Transport.quote(id)
+ }
+ case 'warehouse':returnTo=null;return Transport.setup()
  case 'photo':{
  const src=await api(selected.photo_url)
  const img=new Image();img.alt='FPO inspection';img.className='sample';img.src=src
@@ -381,8 +387,6 @@ document.oninput=event=>{
  if(event.target.closest('#pickup'))estimatePickup()
 }
 document.onchange=event=>{
- const f=event.target.closest('#profile'),h=f&&event.target.name==='hub'&&HUBS[event.target.value]
- if(h&&event.target.value!==''){f.elements.warehouse_name.value=h[0];f.elements.lat.value=h[1];f.elements.lng.value=h[2]}
  if(event.target.closest('#request')&&event.target.name==='crop')limits()
 }
 document.onsubmit=event=>{
@@ -410,12 +414,9 @@ document.onsubmit=event=>{
  },'Reported for FPO verification',3)
  }
  case 'profile':{
- if(Boolean(v.lat)!==Boolean(v.lng))throw Error('Enter both coordinates or leave both blank.')
- preferences={...preferences,type:v.type,name:v.name.trim(),yard:v.lat?{lat:+v.lat,lng:+v.lng}:null}
- if(!demo&&v.lat){
- logistics=await api('buyer/logistics',{warehouse_name:v.warehouse_name.trim()||'My warehouse',warehouse_lat:+v.lat,warehouse_lng:+v.lng,own_cost_per_km:+v.cost})
- }
- savePrefs();home();return notice(!demo&&v.lat?'Warehouse saved':'Saved on this device')
+ preferences={...preferences,type:v.type,name:v.name.trim()}
+ if(demo){const h=v.hub&&Transport.HUBS[v.hub];preferences.yard=h?{lat:h[3],lng:h[4]}:null}
+ savePrefs();home();return notice('Saved on this device')
  }
  case 'watch':{
  if(db.watches.some(w=>w.crop_code===v.crop&&(w.district_code||'')===v.district_code&&!w.state))throw Error('Already watching this crop.')

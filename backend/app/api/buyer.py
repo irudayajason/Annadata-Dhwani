@@ -3,7 +3,7 @@ from fastapi import APIRouter, Depends, Header
 from fastapi.responses import JSONResponse
 
 from .. import db
-from ..services import limits, bidding, events
+from ..services import limits, bidding, events, transport
 from .auth import ApiError, require
 
 router = APIRouter(prefix="/api")
@@ -28,6 +28,7 @@ async def place_bid(cid: str, body: dict, idempotency_key: str | None = Header(d
 
 @router.get("/bids/mine")
 async def bids_mine(who: dict = Depends(require("buyer"))):
+    drivers = await transport.for_buyer(who["sub"])
     async with db.pool.acquire() as conn:
         rows = await conn.fetch("""SELECT id, cluster_id::text, price_per_qtl, min_qty_qtl, status
                                    FROM bids WHERE buyer_id = $1::uuid ORDER BY created_at DESC""", who["sub"])
@@ -35,7 +36,8 @@ async def bids_mine(who: dict = Depends(require("buyer"))):
         for r in rows:
             prog = await bidding._progress(conn, r["id"]) if r["status"] in ("CONFIRMING", "DEAL", "FAILED") else None
             out.append({"id": str(r["id"]), "cluster_id": r["cluster_id"], "price_per_qtl": float(r["price_per_qtl"]),
-                        "min_qty_qtl": float(r["min_qty_qtl"]), "status": r["status"], "progress": prog})
+                        "min_qty_qtl": float(r["min_qty_qtl"]), "status": r["status"], "progress": prog,
+                        "transport": drivers.get(r["cluster_id"])})
     return {"bids": out}
 
 
@@ -66,7 +68,8 @@ def _deal(r) -> dict:
 @router.get("/deals/mine")
 async def deals_mine(who: dict = Depends(require("buyer"))):
     rows = await db.pool.fetch(DEAL_SQL + " WHERE d.buyer_id = $1::uuid ORDER BY d.created_at DESC", who["sub"])
-    return {"deals": [_deal(r) for r in rows]}
+    drivers = await transport.for_buyer(who["sub"])
+    return {"deals": [{**_deal(r), "transport": drivers.get(r["cluster_id"])} for r in rows]}
 
 
 @router.get("/deals/{did}/statement")
@@ -81,7 +84,8 @@ async def deal_statement(did: str, who: dict = Depends(require("buyer"))):
     lots = await db.pool.fetch("""SELECT dl.agreed_qtl, dl.actual_qtl FROM deal_lots dl JOIN listings l ON l.id = dl.listing_id
                                   WHERE dl.deal_id = $1::uuid ORDER BY l.code""", did)
     org = await db.pool.fetchval("SELECT org_name FROM buyers WHERE id = $1::uuid", who["sub"])
-    return {**_deal(r), "buyer": org, "lots": [{"lot_no": i + 1, "agreed_qtl": float(x["agreed_qtl"]),
+    driver = (await transport.for_buyer(who["sub"])).get(r["cluster_id"])
+    return {**_deal(r), "transport": driver, "buyer": org, "lots": [{"lot_no": i + 1, "agreed_qtl": float(x["agreed_qtl"]),
             "weighed_qtl": None if x["actual_qtl"] is None else float(x["actual_qtl"])} for i, x in enumerate(lots)]}
 
 
