@@ -46,6 +46,14 @@ input[type=checkbox]{accent-color:var(--brown);width:18px;min-height:20px}
 dialog p{line-height:1.6;font-size:15px}
 nav,.tabs{overflow:auto;scrollbar-width:none;max-width:100%}
 nav button,.tabs button{transition:color .25s;isolation:isolate}
+#advice{border-top:1px solid var(--rule);padding:24px 0}
+#advice p{line-height:1.55;font-size:14px;margin:14px 0 10px}
+#advice .verdict{display:flex;align-items:center;gap:8px;color:var(--brown);font-weight:700;font-size:16px;margin:10px 0 14px}
+.choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.choices div{padding:14px 16px;border-radius:15px;border:1px solid var(--rule);font:500 23px Fraunces,Georgia;letter-spacing:-.6px}
+.choices small{display:block;font:500 12px/1.35 Figtree;letter-spacing:0;margin:0 0 6px}
+.choices small:last-child{margin:6px 0 0}
+.choices .best{background:linear-gradient(115deg,#e3e4ca,#f3f1dc);border-color:var(--sage)}
 @media(max-width:1320px){nav button{padding:0 12px}nav button svg{display:none}}
 @media(max-width:1020px){.supply{padding:14px}.sheet{padding:0 4% 12px}.facts{display:grid;grid-template-columns:1fr 1fr}.bidrow{flex-wrap:wrap}.bidrow .primary{width:100%}}
 @media(max-width:899px){.desk{display:block}.supply{padding:18px}#lots{max-height:320px;overflow:auto}#lots:has(#geo){max-height:490px}#inspector{min-height:auto;border:none}.lothead h2{font-size:35px}.lothead .art{opacity:.5}.book{padding:18px}.sitefoot{flex-wrap:wrap;gap:0}.offer{padding:12px 7px}.offer small{font-size:12px}summary small{float:none;display:block;margin:6px 0 0 16px}}

@@ -79,6 +79,46 @@ function drawMarketMap(all){
  }
  if(yard)L.circleMarker(yard,{radius:6,color:'#654d3e',fillOpacity:1}).addTo(map).bindTooltip('My warehouse',{permanent:true,direction:'bottom'})
 }
+// Sell or hold. The server's own rules decide and calculate every number; Lyzr only puts the result into words, and
+// the server's standard text is used when Lyzr is slow, unavailable or rejected. Administrators only: it shows what
+// farmers could earn elsewhere, which a bidding buyer should not see.
+const ADVICE={SELL_HERE:'Sell at the local yard now',SELL_AT:'Sell at a nearby mandi',HOLD:'Hold for a few weeks'}
+const adviceSeen=new Map()
+function drawAdvice(id,x){
+ const box=$('#advice')
+ if(!box||box.dataset.lot!==id)return
+ if(x.none){box.innerHTML='<h2>Sell or hold</h2><p>'+esc(x.none)+'</p>';return}
+ const a=x.advice,o=Object.fromEntries(a.options.map(v=>[v.kind,v])),here=o.SELL_HERE,at=o.SELL_AT,hold=o.HOLD
+ const cell=(kind,label,value,note)=>`<div class="${a.recommendation===kind?'best':''}"><small>${label}</small>${money(value)}<small>${note}</small></div>`
+ box.innerHTML=`<div class="line"><h2>Sell or hold</h2><small>Confidence: ${esc(pretty(a.confidence))}</small></div><p class="verdict">${icon('check',18)} ${esc(ADVICE[a.recommendation]||pretty(a.recommendation))}</p>
+ <div class="choices">${cell('SELL_HERE','Sell here',here.net_per_qtl,'per qtl, after costs')}${at?cell('SELL_AT',esc(at.mandi),at.net_per_qtl,at.distance_km+' km away, after costs'):''}${hold?cell('HOLD','Hold '+hold.days+' days',hold.expected_net_per_qtl,money(hold.range[0])+' to '+money(hold.range[1])):''}</div>
+ <p>${x.words?esc(x.words):'Writing the explanation…'}</p><small>${x.words?(x.ai?'Worded by Lyzr AI · ':'Standard text · '):''}Decision and numbers by our own rules · ${a.data_days} days of prices. A forecast, not a promise.</small>`
+}
+async function showAdvice(c){
+ const id=c._id,old=adviceSeen.get(id)
+ $('#advice').dataset.lot=id
+ if(old&&Date.now()-old.at<600000)return drawAdvice(id,old)
+ const x={at:Date.now()}
+ adviceSeen.set(id,x)
+ $('#advice').innerHTML='<h2>Sell or hold</h2><p>Checking prices…</p>'
+ const explain=async()=>{const r=await post('/api/advice/explain',{cluster_id:id});x.advice=r.advice;x.words=r.explanation;x.ai=r.source==='MODEL';drawAdvice(id,x)}
+ try{
+ x.advice=await get('/api/advice?cluster_id='+encodeURIComponent(id))
+ drawAdvice(id,x)
+ await explain()
+ // Lyzr often needs longer than the server waits. The server keeps the late reply, so ask again while this lot is open
+ for(let n=0;n<3&&!x.ai;n++){
+ await new Promise(done=>setTimeout(done,4000))
+ if($('#advice')?.dataset.lot!==id)break
+ await explain()
+ }
+ }catch(e){
+ adviceSeen.delete(id)
+ if(x.words)return
+ x.none=e.body?.error==='NO_PRICE_DATA'?'No recent mandi price for this crop yet.':'Advice is not available right now.'
+ drawAdvice(id,x)
+ }
+}
 function inspectLot(c){
  const panel=$('#inspector')
  if(!c){panel.innerHTML='<p>No matching clusters. Try another crop or clear the filters.</p>';return}
@@ -88,11 +128,13 @@ function inspectLot(c){
  panel.innerHTML=`<div class="lothead">${landscape(Math.max(0,crops.indexOf(c.name))%4)}<small>${c.id} · ${c.district}, Karnataka</small><h2>${c.name}</h2><div>${icon('map-pin',16)} ${c.place}${km(c)}</div></div>
  <div class="sheet"><div class="facts"><div><small>Available</small>${c.qty} qtl</div><div><small>FPO grade</small>${c.grade||'Pending'}</div><div><small>Best bid / qtl</small>${c.best?money(c.best):'—'}</div><div><small>Auction</small>${remaining(c)}</div></div>
  ${transportButton(c._id)}
+ ${role===0&&c._id?'<section id="advice" aria-live="polite"></section>':''}
  ${active&&role===3?`<form id="bid"><h2>${leading?'Raise your bid':'Place a bid'}</h2><div class="bidrow"><label>Price per quintal (₹)<input name="price" type="number" min="${min}" value="${min}" required></label><label>Minimum quantity (qtl)<input name="qty" type="number" min="0.5" step="0.5" max="${c.qty}" value="${c.lots.filter(l=>l.ask<=min).reduce((n,l)=>n+l.weight,0)}" required></label><button class="primary">Review bid ${icon('arrow-right',16)}</button></div><p id="coverage"></p></form>`:'<p>'+(active?'Sign in as a wholesale buyer to bid.':c.status==='Confirming'?'Farmers are confirming the winning bid by phone.':c.grade?'Bidding has closed.':'Bidding opens after the FPO verifies this cluster.')+'</p>'}
  <details><summary>Farmer lots <small>${c.lots.length||'—'} lots · from ${money(c.ask)}/qtl</small></summary><table><thead><tr><th>Lot</th><th>Quantity</th><th>Ask per qtl</th></tr></thead><tbody>${c.lots.map((l,i)=>`<tr><td>${i+1}</td><td>${l.weight} qtl</td><td>${money(l.ask)}</td></tr>`).join('')}</tbody></table></details>
  <details><summary>Price references <small>Weighted ask ${money(+avg.toFixed(2))}/qtl</small></summary>${c.ref?`<p>Local market · ${money(+c.ref.modal_price)}/qtl · ${esc(c.ref.price_date||'')}. The weighted ask uses the quantity of each farmer’s lot.</p><p>Fair farm-gate price ${money(+c.ref.afpp)}${c.msp?' · MSP '+money(+c.msp):''} per qtl</p>`:'<p>The weighted ask uses the quantity of each farmer’s lot.</p>'}</details>
  <details><summary>Quality inspection <small>${c.grade?'Verified by FPO':'Awaiting verification'}</small></summary>${c.grade?'<p>Grade '+c.grade+' · '+c.place+'</p>'+(c.photo?'<img src="'+esc(c.photo.startsWith('http')?c.photo:API+c.photo)+'" alt="Grain sample photographed by the FPO agent">':''):'<p>Inspection pending</p>'}</details></div>`
- if(!active)return
+ if(role===0&&c._id)showAdvice(c)
+ if(!active||role!==3)return
  const f=$('#bid')
  f.oninput=()=>$('#coverage').textContent=c.lots.filter(l=>l.ask<=+f.price.value).reduce((n,l)=>n+l.weight,0)+' of '+c.qty+' qtl meet your price. Farmers confirm individually.'
  f.oninput()

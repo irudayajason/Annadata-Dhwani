@@ -71,6 +71,7 @@ async def test_lyzr_route(client, studio):
     payload = json.loads(request.content)
     assert "private" not in payload["message"] and "3680" not in payload["message"]
     assert json.loads(payload["message"])["options"] == ["SELL_HERE", "SELL_AT"]
+    assert "storage" in json.loads(payload["message"])["wording_rules"]      # a sell reply that mentions storage is rejected
     assert advice.db.pool.execute.await_args.args[-1] is None
     advice.advisor.advise.return_value["price_date"] = "2026-12-15"
     await post()

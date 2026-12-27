@@ -159,7 +159,8 @@ migrations twice, `npm audit` and the frontend build. `scripts\e2e.py` (browser 
 - **Metrics export (SQL)** for pitch validation: deal price vs `listings.afpp_at_listing` / `price_floors.modal_price`
   through `deal_lots`; unit economics from `deals.platform_fee`, `ledger`, `farmer_payouts`, `advice_log.cost_usd`.
   Label demo/seed/simulator data as such.
-- Lyzr advice wording is built (`services/lyzr.py`, `api/advice.py`, `tests/test_lyzr.py`): keep its fail-safe to the
+- Lyzr advice wording is live: admin sign-in, Marketplace › Market, "Sell or hold" card (`showAdvice` in `v2/market.js`,
+  `services/lyzr.py`, `api/advice.py`, `tests/test_lyzr.py`). Lyzr takes about 10 s and the server waits 8 s, so the card asks again: keep its fail-safe to the
   template and the number check.
 - Railway warns that `railway.json` (Config as Code) is deprecated; it keeps working until 2027-01-01.
 - Known flaky test: `tests/test_late_offer.py` can fail inside the full suite and passes on its own. Flush the test

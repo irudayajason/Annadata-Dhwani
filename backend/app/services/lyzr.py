@@ -17,6 +17,10 @@ FIELDS = ("why", "uncertainty", "check")
 UNSAFE = re.compile(r"[\d₹$€£<>@{}#\x00-\x1f]|https?://|\b(guarantee\w*|press|dial|rupees?|percent|"
                     r"definitely|payment|paid|accepted|confirmed|will (rise|increase|fall))\b", re.I)
 
+WORDING = ("Each of why, uncertainty and check: one plain sentence under 130 characters. No digits, currency, links or promises. "
+           "Do not use the words paid, payment, accepted, confirmed, guarantee, definitely, percent or rupees.")
+NO_HOLD = " Do not mention holding, waiting, delaying, storing or storage in any form."
+
 
 class InvalidExplanation(ValueError):
     """Studio returned unusable or conflicting text."""
@@ -56,6 +60,8 @@ async def explain(advice: dict) -> str:
     if "HOLD" in facts["options"]:
         costs.extend(["storage", "interest", "shrinkage"])
     facts["costs_considered"] = costs
+    # Say up front what _validate rejects, or most replies are thrown away (e.g. "storage may reduce quality" on a sell).
+    facts["wording_rules"] = WORDING + ("" if advice["recommendation"] == "HOLD" else NO_HOLD)
     snapshot = hashlib.sha256(json.dumps(advice, sort_keys=True, default=str).encode()).hexdigest()
     # Let a slow Studio response populate the cache after the screen falls back.
     task = asyncio.create_task(_request(os.environ["LYZR_AGENT_ID"].strip(), json.dumps(facts), snapshot))
